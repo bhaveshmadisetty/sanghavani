@@ -5,11 +5,12 @@ import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, as
 import { newMeeting, preview, commitEntry, correctEntry, totals, closeMeeting, finalSeal, shortSeal, verifyChain, toCSV, summaryText, cashBreakdown, paymentTotal, expectedCount } from './ledger.js';
 import { line, readback, fieldLabel } from './i18n.js';
 import { listen, speak, stopSpeaking, capabilities, browserVoiceFor, aiRequest } from './speech.js';
-import { SEED_GROUPS, DEMO_SCRIPTS, seedHistory } from './data.js';
+import { SEED_GROUPS, DEMO_SCRIPTS, seedHistory, showcaseGroup, showcaseScript } from './data.js';
 import { rulesOf, dueTotal, loanLimit, meetingsOf, usualEntry, entryChecks, memberFlags, groupFlags, groupHealth, DEFAULT_RULES } from './insights.js';
 import { answerQuestion, dontKnow, isQuestion, ledgerContext, CHECK_LABEL } from './assistant.js';
 import { toTanglish, hasTamil } from './translit.js';
 import { LANG_NAME, SPEECH_LOCALE, BULBUL_LANGS } from './languages.js';
+import { startDemoAudio, stopDemoAudio, speakDemoLine } from './demo-audio/player.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -97,7 +98,8 @@ async function say({ say: text, gloss, translate }, log) {
   if (inMeeting()) render();   // show the read-back card while it is being spoken
   addBubble('app', 'Sanghavani', text, gloss, log);
   S.speaking = true; renderMic();
-  const how = await speak(text, voiceLang, { engine: engine(), key: tabKey(), sarvamReady: sarvamReady(), rate: settings.rate });
+  const how = S.demo && S.group?.id === 'showcase' ? await speakDemoLine('Sanghavani', text)
+    : await speak(text, voiceLang, { engine: engine(), key: tabKey(), sarvamReady: sarvamReady(), rate: settings.rate });
   if (how === 'none') await sleep(Math.min(3500, 900 + text.length * 25));   // give people time to read
   S.speaking = false; renderMic();
 }
@@ -502,31 +504,35 @@ async function askByVoice() {
 // ---------- demo meeting ----------
 async function demoStep() {
   if (!S.demo) return;
-  const step = S.demo.script[S.demo.i++];
+  const demo = S.demo;
+  const step = demo.script[demo.i++];
   if (!step) return stopDemo();
   await sleep(500);
-  if (!S.demo) return;
+  if (S.demo !== demo) return;
   $('interim').textContent = `🗣 ${step.who} (simulated): ${show(step.text)}`;
   // A different pitch so viewers can tell the "member" from the app.
-  const spoke = await speak(step.text, lang(), { engine: 'chrome', sarvamReady: false, rate: 1.0, pitch: 1.25 });
+  const spoke = S.group.id === 'showcase' ? await speakDemoLine(step.who,step.text)
+    : await speak(step.text, lang(), { engine: 'chrome', sarvamReady: false, rate: 1.0, pitch: 1.25 });
   if (spoke === 'none') await sleep(1100);
-  if (!S.demo) return;
+  if (S.demo !== demo) return;
   $('interim').textContent = '';
   await heard(step.text, [step.text], `${step.who} · demo`);
 }
 
 function stopDemo() {
   if (!S.demo) return;
+  stopDemoAudio();
   S.demo = null;
   $('demoStopBtn').hidden = true;
 }
 
 // ---------- navigation ----------
 async function startMeeting(groupId, { demo = false } = {}) {
+  if (demo && groupId === 'showcase') startDemoAudio();
   cancelQuestion();
   stopSpeaking();
   if (demo) {   // demo meetings start from the illustrative books and never change the saved ones
-    S.group = structuredClone(SEED_GROUPS.find(g => g.id === groupId));
+    S.group = structuredClone(groupId === 'showcase' ? showcaseGroup : SEED_GROUPS.find(g => g.id === groupId));
     S.meetings = meetingsOf(seedHistory(), groupId);
   } else {
     applyNextLanguage(groupId);
@@ -538,12 +544,13 @@ async function startMeeting(groupId, { demo = false } = {}) {
   S.meeting = newMeeting(S.group);
   S.drafts = new Map();
   S.phase = 'attendance'; S.pending = null; S.currentId = null;
-  S.demo = demo ? { script: DEMO_SCRIPTS[groupId], i: 0 } : null;
+  S.demo = demo ? { script: groupId === 'showcase' ? showcaseScript : DEMO_SCRIPTS[groupId], i: 0 } : null;
   $('log').innerHTML = '';
   $('closeAnywayBtn').hidden = true;
   $('demoStopBtn').hidden = !demo;
   render();
-  await voiceWarning();
+  if (groupId === 'showcase') $('banner').hidden = true;
+  else await voiceWarning();
   if (demo) addBubble('sys', 'Demo', 'Simulated meeting: the member lines are scripted transcripts. Everything after that is the real app logic. Saved books are not changed.');
   const flags = groupFlags(S.group, S.meetings);
   if (flags.length) addBubble('sys', 'Reminders', flags.map(f => flagText(S.group, f)).join(' · '));

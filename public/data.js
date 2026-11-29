@@ -35,6 +35,23 @@ export const SEED_GROUPS = [
   }
 ];
 
+export const showcaseGroup = {
+  ...SEED_GROUPS[1], id:'showcase', name:'Sunita and Rekha', nativeName:'सुनीता और रेखा',
+  place:'Demo meeting', members:SEED_GROUPS[1].members.slice(0,2).map(m => ({...m,savings:0,loan:0}))
+};
+export const showcaseScript = [
+  {who:'Leader',text:'सुनीता और रेखा दोनों आई हैं'},
+  {who:'Leader',text:'हाँ'},
+  {who:'Sunita',text:'सुनीता की बचत सौ रुपये है'},
+  {who:'Sunita',text:'हाँ'},
+  {who:'Rekha',text:'रेखा की बचत सौ रुपये है'},
+  {who:'Sunita',text:'सुनीता की पिछली एंट्री बदलनी है। उसकी बचत कुल दो सौ रुपये है'},
+  {who:'Sunita',text:'हाँ'},
+  {who:'Rekha',text:'हाँ'},
+  {who:'Leader',text:'डिब्बे में तीन सौ रुपये हैं'},
+  {who:'Leader',text:'हाँ'}
+];
+
 // A scripted meeting: what each speaker says, in the form a speech engine returns it.
 // It includes one misheard amount that the member corrects, to show the confirm step,
 // a "same as usual" entry and a member asking her own balance mid-meeting.
