@@ -1,0 +1,19 @@
+{
+  "name": "sanghavani",
+  "version": "0.1.0",
+  "description": "Voice ledger for women's self-help group meetings (Tamil, Hindi, mixed English).",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node scripts/browser-check.mjs"
+  },
+  "dependencies": {
+    "sarvamai": "1.1.23"
+  }
+}

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sanghavani</title>
+  <meta name="description" content="Voice ledger for women's self-help group meetings: speak the meeting, every member hears and confirms her own record.">
+  <meta name="theme-color" content="#7a2e12">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./" aria-label="Sanghavani home">
+      <img src="icon.svg" alt="" width="36" height="36">
+      <span>
+        <strong>Sanghavani</strong>
+        <small lang="sa">संघवाणी · <span lang="ta">குழு குரல்</span></small>
+      </span>
+    </a>
+    <div class="top-actions">
+      <select id="meetingLanguage" class="pill" aria-label="Meeting language" title="Meeting language"></select>
+      <button id="engineBtn" class="pill" type="button" aria-haspopup="dialog">Voice: …</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="status" hidden></div>
+
+  <main>
+    <!-- Setup -->
+    <section id="setup" class="view">
+      <div class="hero">
+        <h1>Speak the meeting.<br><em>Every woman hears her own record.</em></h1>
+        <p>Members report savings and loan repayments in the group’s meeting language. Each member reviews her entry and new balance, and the group can make corrections before closing the register.</p>
+      </div>
+      <div class="section-head">
+        <h2 class="section-title">Your groups</h2>
+        <button id="newGroupBtn" class="btn primary" type="button">+ New group</button>
+      </div>
+      <div id="groupCards" class="cards"></div>
+      <details class="history" id="historyBox" hidden>
+        <summary>Past meetings on this device</summary>
+        <ul id="historyList"></ul>
+      </details>
+    </section>
+
+    <!-- Group ledger -->
+    <section id="groupView" class="view" hidden>
+      <div class="meeting-head">
+        <div>
+          <p class="crumb"><button id="backBtn" class="link" type="button">← All groups</button></p>
+          <h2 id="gvTitle"></h2>
+          <p id="gvSub" class="muted"></p>
+        </div>
+        <div class="row">
+          <button id="gvStartBtn" class="btn primary" type="button">Start meeting</button>
+          <button id="gvDemoBtn" class="btn" type="button">▶ Demo meeting</button>
+          <button id="gvEditBtn" class="btn ghost" type="button">Edit group</button>
+        </div>
+      </div>
+
+      <div class="gv-grid">
+        <section class="panel ask" aria-labelledby="askTitle">
+          <h3 id="askTitle">Ask the ledger</h3>
+          <p class="muted small" id="askHint"></p>
+          <div class="log ask-log" id="askLog" aria-live="polite"></div>
+          <form id="askForm" class="type-form" autocomplete="off">
+            <button id="askMic" class="mic small-mic" type="button" aria-pressed="false" aria-label="Ask by voice">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9h-2Z"/></svg>
+            </button>
+            <label for="askInput" class="sr-only">Question</label>
+            <input id="askInput" type="text" placeholder="Ask in the meeting language">
+            <button class="btn" type="submit">Ask</button>
+          </form>
+          <div class="chips" id="askChips"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="healthTitle">
+          <h3 id="healthTitle">Group health <small>Panchasutra</small></h3>
+          <div id="healthBox"></div>
+          <h3 class="mt">Reminders</h3>
+          <ul id="flagList" class="flags"></ul>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="mTitle">
+        <h3 id="mTitle">Members</h3>
+        <div class="table-wrap">
+          <table class="ledger">
+            <thead><tr><th>Member</th><th>Savings</th><th>Loan</th><th>Can borrow</th><th>Due next</th></tr></thead>
+            <tbody id="memberRows"></tbody>
+          </table>
+        </div>
+        <p class="muted small" id="rulesNote"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="pastTitle">
+        <h3 id="pastTitle">Past meetings</h3>
+        <ul id="pastList" class="past"></ul>
+      </section>
+    </section>
+
+    <!-- Meeting -->
+    <section id="meeting" class="view" hidden>
+      <div class="meeting-head">
+        <div>
+          <h2 id="groupTitle"></h2>
+          <p id="groupSub" class="muted"></p>
+        </div>
+        <ol class="stepper" id="stepper" aria-label="Meeting steps">
+          <li data-step="attendance">Attendance</li>
+          <li data-step="entries">Entries</li>
+          <li data-step="close">Cash &amp; close</li>
+        </ol>
+      </div>
+
+      <div class="layout">
+        <aside class="members" aria-label="Members">
+          <h3>Members</h3>
+          <ul id="memberList"></ul>
+          <div class="totals" id="totalsBox"></div>
+          <form id="openingForm" hidden><label>Cash already in the box before this meeting (₹) <input name="amount" type="number" min="0" max="1000000" step="1" required></label><button class="btn">Set opening cash</button></form>
+          <label id="cashScopeLabel" hidden>What are you counting?
+            <select id="cashScope"><option value="box">Whole cash box</option><option value="receipts">Only cash received today</option></select>
+          </label>
+          <div id="remindersBox" class="reminders" hidden></div>
+        </aside>
+
+        <div class="talk">
+          <div class="log" id="log" aria-live="polite"></div>
+
+          <div class="turn" id="turn">
+            <p class="prompt" id="prompt"></p>
+            <p class="hint" id="hint"></p>
+            <div id="pending" class="pending" hidden></div>
+            <details id="paymentDetails" hidden><summary>Digital payment or cash given with change</summary>
+              <form id="paymentForm">
+                <label>Paid digitally (₹) <input name="digital" type="number" min="0" max="1000000" step="1" required></label>
+                <label>Cash handed over (₹) <input name="received" type="number" min="0" max="1000000" step="1"></label>
+                <label>Change returned (₹) <input name="changeBack" type="number" min="0" max="1000000" step="1"></label>
+                <button class="btn">Check payment</button>
+              </form>
+            </details>
+
+            <div class="mic-row">
+              <button id="micBtn" class="mic" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9h-2Z"/></svg>
+                <span id="micLabel">Tap to speak</span>
+              </button>
+              <div class="actions">
+                <button id="yesBtn" class="btn ok" type="button" hidden>✓ Correct</button>
+                <button id="noBtn" class="btn warn" type="button" hidden>✗ Change</button>
+                <button id="closeAnywayBtn" class="btn ghost" type="button" hidden>Close with mismatch</button>
+              </div>
+            </div>
+            <p class="interim" id="interim" aria-live="polite"></p>
+
+            <form id="typeForm" class="type-form" autocomplete="off">
+              <label for="typeInput" class="sr-only">Type what was said</label>
+              <input id="typeInput" type="text" placeholder="No mic? Type it, e.g. savings 100 loan 500, or “same as usual”">
+              <button class="btn" type="submit">Send</button>
+            </form>
+          </div>
+
+          <div class="meeting-tools">
+            <button id="demoStopBtn" class="btn ghost" type="button" hidden>Stop demo</button>
+            <button id="exitBtn" class="btn ghost" type="button">Leave meeting</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Done -->
+    <section id="done" class="view" hidden>
+      <div class="done-card">
+        <p class="seal-label">Meeting seal</p>
+        <p class="seal" id="sealCode"></p>
+        <p class="muted" id="sealNote"></p>
+        <pre id="summary" class="summary"></pre>
+        <div class="done-actions">
+          <a id="waBtn" class="btn ok" target="_blank" rel="noopener">Share on WhatsApp</a>
+          <button id="csvBtn" class="btn" type="button">Download register CSV</button>
+          <button id="newBtn" class="btn ghost" type="button">Back to groups</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" class="settings">
+      <h2>Voice settings</h2>
+      <button id="scriptBtn" class="pill" type="button" aria-pressed="false" title="Show Tamil in Tamil letters or in English letters (Tanglish)">Show: தமிழ்</button>
+      <fieldset>
+        <legend>Speech engine</legend>
+        <label><input type="radio" name="engine" value="auto"> Automatic <small>(Sarvam if a key is set, otherwise Chrome)</small></label>
+        <label><input type="radio" name="engine" value="chrome"> Chrome built-in <small>(free, no key)</small></label>
+        <label><input type="radio" name="engine" value="sarvam"> Sarvam AI <small>(better Indian-language accuracy, needs a key)</small></label>
+      </fieldset>
+      <p id="keyStatus" class="muted"></p>
+      <label class="block">Sarvam API key for this browser tab
+        <input id="keyInput" type="password" autocomplete="off" placeholder="Optional: kept in this tab only">
+      </label>
+      <label class="block">Voice speed
+        <input id="rateInput" type="range" min="0.7" max="1.2" step="0.05">
+      </label>
+      <details>
+        <summary>Privacy</summary>
+        <p class="muted">Ledger data stays in this browser. With the Chrome engine, Chrome sends audio to Google's speech service; with Sarvam, audio goes through this app's server to Sarvam. Nothing is stored on the server. Production use would run speech on the device or on a government-approved server, after members give consent.</p>
+      </details>
+      <fieldset>
+        <legend>Backup</legend>
+        <p class="muted small">Groups and meetings are stored only in this browser. Save a backup file to move them to another device.</p>
+        <div class="row">
+          <button id="exportBtn" class="btn" type="button">Save backup</button>
+          <label class="btn" for="importInput">Restore backup</label>
+          <input id="importInput" type="file" accept="application/json,.json" class="sr-only">
+        </div>
+      </fieldset>
+      <div class="settings-actions">
+        <button id="resetBtn" class="btn ghost" type="button">Reset demo data</button>
+        <button class="btn ok" value="save">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="editor">
+    <form method="dialog" class="settings" id="editorForm" novalidate>
+      <h2 id="editorTitle">New group</h2>
+      <div class="grid2">
+        <label class="block">Group name <input name="name" required maxlength="80" placeholder="e.g. Malligai Magalir Kuzhu"></label>
+        <label class="block">Name in local script <small>(optional)</small> <input name="nativeName" maxlength="80"></label>
+        <label class="block">Village / place <input name="place" maxlength="80"></label>
+        <label class="block">Meeting language
+          <select name="lang"></select>
+        </label>
+        <label class="block">Fixed savings per meeting (₹) <input name="fixedSavings" type="number" min="0" step="10" inputmode="numeric"></label>
+        <label class="block">Interest per month (%) <input name="interestRate" type="number" min="0" max="5" step="0.25" inputmode="decimal"></label>
+        <label class="block">New loan limit (× savings) <input name="loanRatio" type="number" min="0" max="10" step="0.5" inputmode="decimal"></label>
+      </div>
+      <fieldset>
+        <legend>Members</legend>
+        <p class="muted small">Tap 🎤 and let each member say her own name: it fills the spelling the speech engine will hear in meetings.</p>
+        <div id="memberEditor" class="member-editor"></div>
+        <button id="addMemberBtn" class="btn" type="button">+ Add member</button>
+      </fieldset>
+      <p id="editorError" class="flag" role="alert"></p>
+      <div class="settings-actions">
+        <button id="deleteGroupBtn" class="btn ghost danger" type="button">Delete group</button>
+        <span class="row">
+          <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+          <button id="saveGroupBtn" class="btn ok" type="button">Save group</button>
+        </span>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="pastDialog">
+    <div class="settings">
+      <h2 id="pastTitleD">Meeting</h2>
+      <p class="muted" id="pastSeal"></p>
+      <pre id="pastSummary" class="summary"></pre>
+      <div class="settings-actions">
+        <a id="pastWa" class="btn ok" target="_blank" rel="noopener">Share on WhatsApp</a>
+        <span class="row">
+          <button id="pastCsv" class="btn" type="button">CSV</button>
+          <button id="pastClose" class="btn ghost" type="button">Close</button>
+        </span>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="foot">
+    Demo prototype for the "India Runs on Voice" hackathon. Group names and balances are illustrative.
+  </footer>
+</body>
+</html>

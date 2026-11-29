@@ -1,0 +1,125 @@
+import { newMeeting, commitEntry } from './ledger.js';
+
+// Demo groups. Names, places and balances are illustrative, not real people.
+// aliases cover the spellings a speech engine or a typist may produce.
+export const SEED_GROUPS = [
+  {
+    id: 'thamarai',
+    name: 'Thamarai Magalir Suya Udhavi Kuzhu',
+    nativeName: 'தாமரை மகளிர் சுய உதவிக் குழு',
+    place: 'Vallam, Thanjavur (demo)',
+    lang: 'ta',
+    rules: { fixedSavings: 100, interestRate: 1, loanRatio: 2 },
+    members: [
+      { id: 't1', name: 'Lakshmi', native: 'லட்சுமி', aliases: ['Letchumi', 'Laxmi', 'Latchumi', 'லட்சுமி', 'லக்ஷ்மி', 'லச்சுமி', 'लक्ष्मी'], savings: 2400, loan: 5000 },
+      { id: 't2', name: 'Meena', native: 'மீனா', aliases: ['Mina', 'மீனா', 'मीना'], savings: 1800, loan: 0 },
+      { id: 't3', name: 'Selvi', native: 'செல்வி', aliases: ['Selvy', 'செல்வி', 'सेल्वी'], savings: 3100, loan: 8000 },
+      { id: 't4', name: 'Kavitha', native: 'கவிதா', aliases: ['Kavita', 'Kavidha', 'கவிதா', 'கவிதை', 'कविता'], savings: 2050, loan: 3000 },
+      { id: 't5', name: 'Fathima', native: 'பாத்திமா', aliases: ['Fatima', 'Pathima', 'பாத்திமா', 'ஃபாத்திமா', 'फ़ातिमा', 'फातिमा'], savings: 2600, loan: 0 }
+    ]
+  },
+  {
+    id: 'ujala',
+    name: 'Ujala Mahila Swayam Sahayata Samooh',
+    nativeName: 'उजाला महिला स्वयं सहायता समूह',
+    place: 'Sitapur, Uttar Pradesh (demo)',
+    lang: 'hi',
+    rules: { fixedSavings: 100, interestRate: 1, loanRatio: 2 },
+    members: [
+      { id: 'u1', name: 'Sunita', native: 'सुनीता', aliases: ['Sunitha', 'सुनीता', 'सुनिता'], savings: 1500, loan: 4000 },
+      { id: 'u2', name: 'Rekha', native: 'रेखा', aliases: ['Rekhaa', 'रेखा'], savings: 1200, loan: 0 },
+      { id: 'u3', name: 'Geeta', native: 'गीता', aliases: ['Gita', 'Geetha', 'गीता'], savings: 1750, loan: 6000 },
+      { id: 'u4', name: 'Pooja', native: 'पूजा', aliases: ['Puja', 'पूजा'], savings: 900, loan: 2000 },
+      { id: 'u5', name: 'Shabana', native: 'शबाना', aliases: ['Sabana', 'शबाना'], savings: 1300, loan: 0 }
+    ]
+  }
+];
+
+// A scripted meeting: what each speaker says, in the form a speech engine returns it.
+// It includes one misheard amount that the member corrects, to show the confirm step,
+// a "same as usual" entry and a member asking her own balance mid-meeting.
+export const DEMO_SCRIPTS = {
+  thamarai: [
+    { who: 'Leader', text: 'எல்லாரும் வந்தாச்சு, மீனா மட்டும் வரல' },
+    { who: 'Leader', text: 'சரி' },
+    { who: 'Lakshmi', text: 'லட்சுமி, வழக்கம் போல' },
+    { who: 'Lakshmi', text: 'சரி' },
+    { who: 'Selvi', text: 'எனக்கு இன்னும் எவ்வளவு கடன் பாக்கி?' },
+    { who: 'Selvi', text: 'Selvi savings 100, loan thavanai ஆயிரம், வட்டி 80' },
+    { who: 'Selvi', text: 'சரி' },
+    { who: 'Kavitha', text: 'கவிதா சேமிப்பு இருநூறு, கடன் தவணை 5000' },
+    { who: 'Kavitha', text: 'இல்லை, சேமிப்பு நூறு, கடன் ஐநூறு' },
+    { who: 'Kavitha', text: 'சரி' },
+    { who: 'Fathima', text: 'பாத்திமா சேமிப்பு நூற்றி ஐம்பது, அபராதம் பத்து' },
+    { who: 'Fathima', text: 'சரி' },
+    { who: 'Leader', text: 'பெட்டியில் இரண்டாயிரத்து ஐநூற்றி தொண்ணூறு ரூபாய்' },
+    { who: 'Leader', text: 'பாத்திமா பதிவில் அபராதம் 20 ரூபாய்' },
+    { who: 'Fathima', text: 'சரி' },
+    { who: 'Leader', text: 'மீண்டும் எண்ணினேன், பெட்டியில் 2600 ரூபாய்' },
+    { who: 'Leader', text: 'சரி' }
+  ],
+  ujala: [
+    { who: 'Leader', text: 'सब आ गई, शबाना नहीं आई' },
+    { who: 'Leader', text: 'हाँ' },
+    { who: 'Sunita', text: 'एक मिनट, सुनीता की बचत 100 रुपये है' },
+    { who: 'Sunita', text: 'सुनीता बचत सौ रुपये, किस्त पांच सौ' },
+    { who: 'Sunita', text: 'हाँ सही है' },
+    { who: 'Rekha', text: 'रेखा बचत सौ' },
+    { who: 'Sunita', text: 'रुकिए, सुनीता की बचत 200 रुपये थी' },
+    { who: 'Sunita', text: 'हाँ सही है' },
+    { who: 'Rekha', text: 'हाँ' },
+    { who: 'Geeta', text: 'गीता बचत सौ, किस्त हज़ार, ब्याज साठ' },
+    { who: 'Geeta', text: 'नहीं, किस्त डेढ़ हज़ार' },
+    { who: 'Geeta', text: 'हाँ' },
+    { who: 'Pooja', text: 'Pooja bachat 100, kisht 500, jurmana 10' },
+    { who: 'Pooja', text: 'ठीक है' },
+    { who: 'Leader', text: 'डिब्बे में दो हज़ार नौ सौ सत्तर रुपये' },
+    { who: 'Leader', text: 'फिर से गिना, डिब्बे में 3070 रुपये हैं' },
+    { who: 'Leader', text: 'हाँ' }
+  ]
+};
+
+// Two earlier meetings per demo group (14 and 28 days ago), so reminders and the health
+// check have something to read: in Thamarai, Meena missed both, Selvi paid interest but no
+// instalment twice and Fathima saved less than the fixed 100; in Ujala, Pooja paid no
+// instalment twice and Shabana missed the last one.
+const PAST = {
+  thamarai: [
+    { absent: ['t2'], entries: { t1: { savings: 100, repayment: 500, interest: 55 }, t3: { savings: 100, interest: 80 },
+      t4: { savings: 100, repayment: 500, interest: 35 }, t5: { savings: 100 } } },
+    { absent: ['t2'], entries: { t1: { savings: 100, repayment: 500, interest: 50 }, t3: { savings: 100, interest: 80 },
+      t4: { savings: 100, repayment: 500, interest: 30 }, t5: { savings: 50 } } }
+  ],
+  ujala: [
+    { absent: [], entries: { u1: { savings: 100, repayment: 500, interest: 45 }, u2: { savings: 100 },
+      u3: { savings: 100, repayment: 1000, interest: 70 }, u4: { savings: 100, interest: 20 }, u5: { savings: 100 } } },
+    { absent: ['u5'], entries: { u1: { savings: 100, repayment: 500, interest: 40 }, u2: { savings: 100 },
+      u3: { savings: 100, repayment: 500, interest: 60 }, u4: { savings: 100, interest: 20 } } }
+  ]
+};
+
+export function seedHistory(today = new Date()) {
+  const out = [];
+  for (const g of SEED_GROUPS) {
+    PAST[g.id].forEach((p, k) => {
+      const d = new Date(today); d.setDate(d.getDate() - 28 + 14 * k);
+      const date = d.toISOString().slice(0, 10);
+      const m = newMeeting(g, date);
+      m.id = `${g.id}-${date}-seed`;
+      for (const mem of g.members) m.attendance[mem.id] = p.absent.includes(mem.id) ? 'absent' : 'present';
+      Object.entries(p.entries).forEach(([id, fields], i) => commitEntry(m, id, fields, `${date}T10:${String(10 + i).padStart(2, '0')}:00.000Z`));
+      const total = Object.values(m.entries).reduce((s, e) => s + Object.values(e.fields).reduce((a, b) => a + b, 0), 0);
+      m.cashCounted = total; m.closed = true;
+      out.unshift({ groupId: g.id, groupName: g.name, date, total, seal: m.chain[m.chain.length - 1].seal, cash: total, meeting: m });
+    });
+    // Balances before each meeting, worked back from today's balances (newest meeting first).
+    const bal = Object.fromEntries(g.members.map(mem => [mem.id, { savings: mem.savings, loan: mem.loan }]));
+    for (const h of out.filter(x => x.groupId === g.id)) {
+      for (const [id, e] of Object.entries(h.meeting.entries)) {
+        bal[id] = { savings: bal[id].savings - (e.fields.savings || 0), loan: bal[id].loan + (e.fields.repayment || 0) };
+      }
+      h.before = g.members.map(mem => ({ id: mem.id, ...bal[mem.id] }));
+    }
+  }
+  return out;
+}

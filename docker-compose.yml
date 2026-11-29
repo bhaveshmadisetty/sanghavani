@@ -1,0 +1,18 @@
+# One command: docker compose up --build   then open http://localhost:3000
+# No keys needed. Optional: SARVAM_API_KEY=... docker compose up --build
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      KEY_FROM_UI: ${KEY_FROM_UI:-on}
+      MAX_SARVAM_REQUESTS: ${MAX_SARVAM_REQUESTS:-500}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
