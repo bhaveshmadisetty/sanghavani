@@ -45,7 +45,7 @@ docker compose up --build        # then open http://localhost:3000 in Chrome
 
 For a local Node installation, run `npm ci` followed by `npm start`.
 
-Click **▶ Start demo** on the home screen for a short automatic Hindi walkthrough. Bundled synthetic voices play the leader, Sunita, Rekha and Sanghavani. Sunita corrects her savings while Rekha’s draft is pending, the meeting resumes, and the register closes at ₹300. Playback uses the real meeting and ledger code with scripted transcripts. It needs no microphone, installed Hindi voice or API key, and the sample entries stay out of your saved books.
+Click **▶ Start demo** on the home screen to play the Ujala group's full Hindi meeting by itself. Shabana is marked absent; Sunita corrects her savings while Rekha’s entry is pending; Geeta corrects her instalment; Pooja pays a fine; and the leader recounts the cash box until it matches. Playback uses the real meeting and ledger code with scripted transcripts. Read-backs are spoken when the browser has a Hindi voice and shown as text otherwise. It needs no microphone or API key, and the sample entries stay out of your saved books.
 
 The group cards offer longer Tamil and Hindi demo meetings. Use **Start meeting** for live input, or type a turn into the same flow.
 
