@@ -156,7 +156,10 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
         'For entry/edit return fields with only explicitly paid amounts, integer rupees, in savings, repayment, interest or fine. Only repayments actually made count. ' +
         'Money owed, future payments, requests for loans or ambiguous payments need clarification. For corrections choose edit, even when the utterance starts with no. ' +
         'For multiple members, proxy payments or ambiguous names, return clarify. For unclear additive versus replacement edits ask for the final category total. ' +
-        'Ignore incidental numbers such as one minute. Separate paid money from owed or promised money. If the category of an actual payment is missing, clarify. ' +
+        'Speech recognition may add a stray minus sign or commas to numbers: "-10,000" means 10000. "Loan nothing" or "लोन कुछ नहीं" means repayment 0, not a rejection. ' +
+        'When the current member answers the savings-and-repayment prompt with one amount and no category, treat it as savings. ' +
+        'Members often use future tense for money they are handing over now ("2000 डालने वाला हूँ", "100 कर दूँगा", "I will pay 500"): that is an entry for today unless a later day is named (कल, next week, அடுத்த வாரம்). ' +
+        'Ignore incidental numbers such as one minute.Separate paid money from owed or promised money. If the category of an actual payment is missing, clarify. ' +
         'For digital payments include fields.digital as the digital portion of the entry, in addition to the category amounts. For a cash note with change include received and change as integer rupees and record only the net categorized contribution. If unclear return clarify. ' +
         'Set replace=true only if the speaker explicitly replaces the whole entry or says a single category was all they paid. Otherwise change only the named fields. ' +
         'Only a plain acceptance/rejection of the pending prompt is yes/no. During final review (pending.kind=review), naming a member to revisit, even just their name, is edit. ' +

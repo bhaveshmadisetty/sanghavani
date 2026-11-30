@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, asksExpectedCash, tokenize, readNumber, formatINR } from '../public/parser.js';
+import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, asksExpectedCash, asksRepeat, tokenize, readNumber, formatINR } from '../public/parser.js';
 import { SEED_GROUPS, DEMO_SCRIPTS } from '../public/data.js';
 import { isQuestion } from '../public/assistant.js';
 import { toTanglish } from '../public/translit.js';
@@ -145,4 +145,20 @@ test('Tamil shown as Tanglish, the way people type it', () => {
   assert.equal(toTanglish('வணக்கம். கூட்டம் தொடங்குகிறது.'), 'vanakkam. koottam thodangugiradhu.');
   assert.equal(toTanglish('இரண்டாயிரத்து ஐநூற்றி தொண்ணூறு ரூபாய்'), 'irandaayirathu ainootri thonnooru roopaay');
   assert.equal(toTanglish('Selvi savings 100, ₹500'), 'Selvi savings 100, ₹500');
+});
+
+test('reads Hindi amounts with commas, a stray minus sign and no category word', () => {
+  const a = parseEntry('मेरा तो बचत है इस महीने का -10,000 और लोन तो कुछ भी नहीं ले रहा हूँ।', { members: hi, lang: 'hi' });
+  assert.equal(a.fields.savings, 10000);
+  const b = parseEntry('मेरा रकम है 10,000।', { members: hi, lang: 'hi' });
+  assert.deepEqual(b.fields, { savings: 10000 });
+  assert.equal(b.assumed, true);   // read back for her to confirm
+});
+
+test('Hindi loanwords name the category, and "what did you ask?" is a repeat request', () => {
+  const r = parseEntry('हाँ तो मैं आज सेविंग्स में 2000 डालने वाला हूँ और रीपेमेंट तो कुछ नहीं है। हाँ रीपेमेंट 100 का कर दूँगा और इंटरेस्ट तो 50 पे करूँगा।', { lang: 'hi' });
+  assert.deepEqual(r.fields, { savings: 2000, repayment: 100, interest: 50 });
+  assert.equal(r.assumed, false);
+  for (const t of ['क्या चीज़? आपने क्या पूछा मेरे से?', 'sorry, what did you say?', 'மறுபடி சொல்லுங்க', 'kya bola aapne']) assert.ok(asksRepeat(t), t);
+  for (const t of ['बचत सौ', 'Lakshmi savings 100', 'repeatedly 100']) assert.equal(asksRepeat(t), false, t);
 });

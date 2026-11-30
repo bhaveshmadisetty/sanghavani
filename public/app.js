@@ -1,7 +1,7 @@
 // Sanghavani app: a group's voice ledger.
 // Groups -> group ledger (health, reminders, "ask the ledger", past meetings) -> a meeting run by voice:
 // attendance -> one spoken entry per present member (read back with checks, confirmed) -> cash count -> sealed summary.
-import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, asksExpectedCash, formatINR, FIELDS, unclearMember } from './parser.js';
+import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, asksExpectedCash, asksRepeat, formatINR, FIELDS, unclearMember } from './parser.js';
 import { newMeeting, preview, commitEntry, correctEntry, totals, closeMeeting, finalSeal, shortSeal, verifyChain, toCSV, summaryText, cashBreakdown, paymentTotal, expectedCount } from './ledger.js';
 import { line, readback, fieldLabel } from './i18n.js';
 import { listen, speak, stopSpeaking, capabilities, browserVoiceFor, aiRequest } from './speech.js';
@@ -79,6 +79,12 @@ function addBubble(kind, who, text, gloss = '', log = $('log')) {
   div.innerHTML = `<div class="who">${esc(who)}</div><div class="txt" data-raw="${esc(text)}">${esc(show(text))}</div>${gloss ? `<div class="gloss">${esc(gloss)}</div>` : ''}`;
   log.append(div);
   log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+// Notes describe one moment ("nothing was heard"); drop them once the conversation has moved past them.
+function clearStaleNotes(log = $('log')) {
+  log.querySelectorAll('.bubble.transient').forEach(n => { if (n !== log.lastElementChild) n.remove(); });
 }
 
 async function say({ say: text, gloss, translate }, log) {
@@ -96,6 +102,7 @@ async function say({ say: text, gloss, translate }, log) {
     } else voiceLang = 'en';
   }
   if (inMeeting()) render();   // show the read-back card while it is being spoken
+  clearStaleNotes(log);
   addBubble('app', 'Sanghavani', text, gloss, log);
   S.speaking = true; renderMic();
   const how = S.demo && S.group?.id === 'showcase' ? await speakDemoLine('Sanghavani', text)
@@ -107,6 +114,7 @@ async function say({ say: text, gloss, translate }, log) {
 // ---------- turn driver ----------
 async function ask(lineObj) {
   ++promptVersion;
+  S.lastPrompt = lineObj;   // "what did you ask?" repeats this
   if (inMeeting()) render();
   await say(lineObj);
   if (!inMeeting()) return;
@@ -130,6 +138,7 @@ async function startListening() {
     handle = listen(engine(), lang(), { key: tabKey(), onInterim: t => { $('interim').textContent = t; } });
   } catch (e) { return notice(e.message); }
   S.listening = handle; renderMic();
+  $('log').querySelectorAll('.bubble.transient').forEach(n => n.remove());
   try {
     const { text, alternatives } = await handle.promise;
     if (S.listening !== handle) return;
@@ -160,7 +169,7 @@ function discardRecording() {
   $('interim').textContent = '';
 }
 
-function notice(msg, log) { addBubble('sys', 'Note', msg, '', log); }
+function notice(msg, log) { addBubble('sys', 'Note', msg, '', log).classList.add('transient'); }
 
 // Pick the alternative transcript that yields the most ledger information.
 function best(alts, score) {
@@ -177,6 +186,10 @@ async function heard(text, alternatives = [text], who) {
     const members = S.group.members;
     const L = lang();
     let meaning;
+    if (S.lastPrompt && asksRepeat(text) && !Object.keys(parseEntry(text, { members, lang: L }).fields).length) {
+      addBubble('member', who || (S.phase === 'entries' ? member(S.currentId)?.name : 'Leader'), text);
+      return await ask(S.lastPrompt);
+    }
     if (S.phase !== 'attendance' && unclearMember(text, members)) {
       addBubble('member', who || 'Leader', text);
       return await clarifyPayment('oneMember');
@@ -277,13 +290,20 @@ function clarifyPayment(key = 'clarifyPayment') {
 }
 
 async function onEntry(text, meaning) {
+  let fromRules = false;
+  // If the AI heard no amount but the rule parser reads one ("मेरा रकम है 10,000"), trust the rules.
+  // The read-back still asks her to confirm, and the rule path keeps its own owed/future-payment checks.
+  if (meaning && !Object.keys(meaning.fields || {}).length && ['entry', 'edit', 'no', 'clarify'].includes(meaning.intent)) {
+    const rules = parseEntry(text, { members: S.group.members, lang: lang() });
+    if (Object.keys(rules.fields).length) { meaning = null; fromRules = true; }
+  }
   const r = meaning ? { ...meaning, confirm: ['yes','no'].includes(meaning.intent) ? meaning.intent : null, usual: meaning.intent === 'usual' }
     : parseEntry(text, { members: S.group.members, lang: lang() });
   let fields = r.fields;
   const hasFields = Object.keys(fields).length > 0;
   const edit = meaning ? meaning.intent === 'edit' : r.memberId && S.meeting.entries[r.memberId] && hasFields;
   const question = meaning ? meaning.intent === 'question' : isQuestion(text);
-  if (!meaning && r.assumed && r.unparsed.length && !r.confirm &&
+  if (!meaning && !fromRules && r.assumed && r.unparsed.length && !r.confirm &&
     r.unparsed.some(word => !['rupees','rs','रुपये','रुपए','ரூபாய்'].includes(word))) return clarifyPayment();
   if (!meaning && (r.leftover.length || /\b(?:more|additional|extra|upi|digital|change|owe|tomorrow)\b|और जोड़|ज़्यादा जोड़|यूपीआई|कल दूँ|சில்லறை|கூடுதலாக/i.test(text))) return clarifyPayment();
   if (meaning && !['yes','no','entry','edit','usual','question'].includes(meaning.intent)) {
@@ -303,10 +323,13 @@ async function onEntry(text, meaning) {
       S.drafts.delete(r.memberId);
     }
   }
-  if (!meaning && needsPaymentClarification(text)) {
-    return clarifyPayment('actualPayment');
-  }
   const notes = [];
+  // "2000 डालने वाला हूँ" is often how people speak while handing money over. With clear amounts,
+  // read them back and let her confirm they are paid today; with no amounts, ask what was paid.
+  if (!meaning && needsPaymentClarification(text)) {
+    if (!hasFields || r.assumed) return clarifyPayment('actualPayment');
+    notes.push({ key: 'spokenAsFuture' });
+  }
   const m = member(S.currentId);
   const previous = S.meeting.entries[m.id];
 
@@ -364,6 +387,8 @@ async function confirmEntry() {
   if (S.meeting.entries[m.id]) correctEntry(S.meeting, m.id, S.pending.fields);
   else commitEntry(S.meeting, m.id, S.pending.fields);
   S.pending = null;
+  S.justSealed = m.id;   // plays the stamp on her card once
+  setTimeout(() => { if (S.justSealed === m.id) S.justSealed = null; }, 2500);
   S.resumeNext = true;
   render();
   await say(line(lang(), 'saved', nameOf(m)));
@@ -624,9 +649,27 @@ async function voiceWarning() {
   if (!(await browserVoiceFor(lang())) && !sarvamReady()) {
     msgs.push(`This device has no ${LANG_NAME[lang()]} voice, so read-backs are shown as text. Add a Sarvam key in Voice settings, or use Chrome on Android.`);
   }
-  $('banner').hidden = !msgs.length;
-  $('banner').textContent = msgs.join(' ');
+  showBanner(msgs.join(' '));
 }
+
+// A small, dismissible notice. Once dismissed, the same message stays hidden for this tab.
+let dismissedBanner = '';
+function showBanner(msg) {
+  $('bannerText').textContent = msg;
+  $('banner').hidden = !msg || msg === dismissedBanner;
+}
+$('verifyBtn').addEventListener('click', () => {
+  const hist = store.history.filter(x => x.groupId === S.viewId && x.meeting);
+  const bad = hist.filter(x => !verifyChain(x.meeting));
+  const entries = hist.reduce((n, x) => n + Object.keys(x.meeting.entries).length, 0);
+  const out = $('verifyResult');
+  out.hidden = false;
+  out.className = `verify-result ${bad.length ? 'bad' : 'ok'}`;
+  out.textContent = bad.length
+    ? `✗ ${bad.length} meeting${bad.length === 1 ? '' : 's'} changed after sealing: ${bad.map(x => x.date).join(', ')}`
+    : `✓ All ${hist.length} meetings verified · ${entries} entries · no amount changed since it was confirmed`;
+});
+$('bannerClose').addEventListener('click', () => { dismissedBanner = $('bannerText').textContent; $('banner').hidden = true; });
 
 // ---------- rendering ----------
 function flagText(group, f) {
@@ -653,7 +696,7 @@ function render() {
     try {
       sessionStorage.setItem(RECOVERY, JSON.stringify({group:S.group, meeting:S.meeting, phase:S.phase,
         currentId:S.currentId, pending:S.pending, drafts:[...S.drafts], resumeNext:S.resumeNext === true}));
-    } catch { $('banner').hidden = false; $('banner').textContent = 'This tab cannot save the current turn for refresh recovery.'; }
+    } catch { showBanner('This tab cannot save the current turn for refresh recovery.'); }
   }
   $('setup').hidden = S.phase !== 'setup';
   $('groupView').hidden = S.phase !== 'group';
@@ -676,12 +719,12 @@ function render() {
     const att = S.meeting.attendance[m.id];
     const e = S.meeting.entries[m.id];
     const p = e ? preview(m, e.fields) : { savings: m.savings, loan: m.loan };
-    const cls = ['member', e ? 'done' : '', att === 'absent' ? 'absent' : '', m.id === S.currentId ? 'current' : ''].join(' ');
+    const cls = ['member', e ? 'done' : '', att === 'absent' ? 'absent' : '', m.id === S.currentId ? 'current' : '', e && m.id === S.justSealed ? 'just-sealed' : ''].join(' ');
     const tag = att === 'absent' ? 'absent' : e ? 'Edit entry' : att === 'present' ? (m.id === S.currentId ? 'speaking' : 'waiting') : 'unconfirmed';
     return `<li><button class="${cls}" data-member="${m.id}" type="button" ${S.busy ? 'disabled' : ''}>
-      <span class="nm">${esc(m.name)}<small>${esc(show(m.native))}</small></span><span class="tag">${tag}</span>
+      <span class="nm">${esc(m.name)}<small>${esc(show(m.native))}</small></span><span class="tag">${tag}</span>${e && m.id === S.justSealed ? '<span class="stamp" aria-hidden="true">SEALED</span>' : ''}
       ${S.pending?.kind === 'review' && e ? `<span class="bal">${FIELDS.map(f => fieldLabel(lang(), f) + ' ' + formatINR(e.fields[f] || 0)).join(' · ')}</span>` : ''}
-      <span class="bal">Savings ${formatINR(p.savings)} · Loan ${formatINR(p.loan)}${e ? ` · seal ${esc(e.seal.slice(0, 6))}` : ` · due ${formatINR(dueTotal(m, S.group))}`}</span>
+      <span class="bal">Savings ${formatINR(p.savings)} · Loan ${formatINR(p.loan)}${e ? ` · <span class="seal-chip">🔒 ${esc(e.seal.slice(0, 6))}</span>` : ` · due ${formatINR(dueTotal(m, S.group))}`}</span>
     </button></li>`;
   }).join('');
 
@@ -755,6 +798,7 @@ function renderTurn() {
       <span class="chip after">Savings after<b>${formatINR(after.savings)}</b></span>
       <span class="chip after">Loan after<b>${formatINR(after.loan)}</b></span></div>
       ${pend.fields.digital ? `<p>Digital ${formatINR(pend.fields.digital)} · Cash ${formatINR(paymentTotal(pend.fields) - pend.fields.digital)}</p>` : ''}
+      ${(pend.notes || []).some(n => n.key === 'spokenAsFuture') ? '<p class="flag">Said as a future payment. Confirm only if this money is being paid today.</p>' : ''}
       ${(pend.notes || []).some(n => n.key === 'usualUsed') ? '<p class="note">“Same as usual”: her last entry, with interest worked out on today’s loan.</p>' : ''}
       ${(pend.notes || []).some(n => n.key === 'aiUsed') ? '<p class="note">Understood by Sarvam AI. Please check before confirming.</p>' : ''}
       ${pend.assumed ? '<p class="flag">No keyword heard: amounts placed in register order (savings, repayment…). Please check.</p>' : ''}
@@ -782,8 +826,12 @@ function renderMic() {
   $('openingForm').querySelector('button').disabled = S.busy || listening;
   $('paymentForm').querySelector('button').disabled = S.busy || listening;
   mic.setAttribute('aria-pressed', String(listening));
+  const processing = !!S.listening?.finishing;
   mic.classList.toggle('speaking', S.speaking && !listening);
-  $('micLabel').textContent = S.listening?.finishing ? 'Processing…' : listening ? 'Listening… tap to finish' : S.speaking ? 'Speaking…' : canListen() ? 'Tap to speak' : 'Voice unavailable — type below';
+  mic.classList.toggle('processing', processing);
+  const who = inMeeting() && S.currentId ? member(S.currentId)?.name || '' : '';
+  $('micLabel').textContent = processing ? 'Understanding…' : listening ? 'Listening…' : S.speaking ? 'Sanghavani is speaking' : canListen() ? 'Tap to speak' : 'Voice unavailable — type below';
+  $('micSub').textContent = processing ? 'checking the amounts' : listening ? 'tap again when done' : S.speaking ? 'please listen' : canListen() && who ? `${who}'s turn` : '';
   mic.disabled = S.busy || !!S.listening?.finishing || (!canListen() && !listening);
   $('askMic').disabled = !canListen() && !asking;
 }
@@ -852,9 +900,16 @@ function renderGroup() {
   $('rulesNote').textContent = `Group rules: fixed savings ${formatINR(r.fixedSavings)} a meeting · interest ${r.interestRate}% a month on the loan · new loans up to ${r.loanRatio}× savings minus the loan outstanding. “Due next” is savings plus interest.`;
 
   const hist = store.history.filter(x => x.groupId === g.id);
-  $('pastList').innerHTML = hist.length ? hist.map(x => `<li><button class="link" data-past="${esc(x.meeting.id)}" type="button">${esc(x.date)}</button>
-    · collected ${formatINR(x.total)} · cash ${x.cash === (x.meeting ? expectedCount(x.meeting) : x.total) ? '✓' : `${formatINR(x.cash ?? 0)} ✗`} · seal <code>${esc(shortSeal(x.seal))}</code></li>`).join('')
+  $('pastList').innerHTML = hist.length ? hist.map(x => {
+    const ok = x.meeting ? verifyChain(x.meeting) : true;
+    return `<li class="block ${ok ? 'ok' : 'bad'}"><span class="block-seal">🔒 <code>${esc(shortSeal(x.seal))}</code></span>
+    <span><button class="link" data-past="${esc(x.meeting.id)}" type="button">${esc(x.date)}</button>
+    · collected ${formatINR(x.total)} · cash ${x.cash === (x.meeting ? expectedCount(x.meeting) : x.total) ? '✓' : `${formatINR(x.cash ?? 0)} ✗`}</span>
+    <span class="block-badge">${ok ? 'verified' : 'tampered'}</span></li>`;
+  }).join('')
     : '<li class="muted">No meetings yet. Tap “Start meeting”.</li>';
+  $('verifyBtn').hidden = !hist.length;
+  $('verifyResult').hidden = true;
 
   $('askHint').textContent = `Ask by voice in ${LANG_NAME[g.lang]} or type. Answers come from these books${server.localAI ? '; local AI answers questions on this computer' : sarvamReady() ? '; Sarvam AI helps with questions the rules do not cover' : ''}.`;
   $('askChips').innerHTML = (ASK_EXAMPLES[g.lang] || ASK_EXAMPLES.en)(g).map(q => `<button class="chip-btn" type="button" data-q="${esc(q)}">${esc(show(q))}</button>`).join('');

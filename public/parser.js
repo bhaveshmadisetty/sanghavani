@@ -87,12 +87,12 @@ const TA_SUFFIXES = ['ரூபாய்', 'ரூபா', 'ரூவா', 'க�
 // ---------- keyword lexicons ----------
 const FIELD_WORDS = {
   savings: ['savings', 'saving', 'save', 'saved', 'semippu', 'semipu', 'chemippu', 'சேமிப்பு', 'சேமிப்பா',
-    'சிறுசேமிப்பு', 'bachat', 'bachaat', 'बचत', 'सेविंग्स', 'सेविंग', 'jama', 'जमा', 'deposit'],
+    'சிறுசேமிப்பு', 'bachat', 'bachaat', 'बचत', 'सेविंग्स', 'सेविंग', 'सेविंग्ज़', 'सेविंगस', 'jama', 'जमा', 'deposit'],
   repayment: ['repayment', 'repay', 'repaid', 'loan', 'emi', 'installment', 'instalment', 'kadan', 'kadanu',
     'கடன்', 'கடனுக்கு', 'லோன்', 'தவணை', 'thavanai', 'thirupi', 'திருப்பி', 'kisht', 'kist', 'किस्त', 'क़िस्त',
-    'karz', 'karza', 'कर्ज', 'कर्ज़', 'लोन', 'rin', 'ऋण'],
-  interest: ['interest', 'vatti', 'vaddi', 'வட்டி', 'byaj', 'byaaj', 'ब्याज', 'sood', 'सूद'],
-  fine: ['fine', 'penalty', 'abaradham', 'abaratham', 'அபராதம்', 'தண்டம்', 'jurmana', 'जुर्माना', 'dand', 'दंड']
+    'karz', 'karza', 'कर्ज', 'कर्ज़', 'लोन', 'rin', 'ऋण', 'रीपेमेंट', 'रिपेमेंट', 'रीपेमेन्ट', 'किश्त', 'ईएमआई'],
+  interest: ['interest', 'vatti', 'vaddi', 'வட்டி', 'byaj', 'byaaj', 'ब्याज', 'sood', 'सूद', 'इंटरेस्ट', 'इन्टरेस्ट', 'इंट्रेस्ट'],
+  fine: ['fine', 'penalty', 'abaradham', 'abaratham', 'அபராதம்', 'தண்டம்', 'jurmana', 'जुर्माना', 'dand', 'दंड', 'फाइन', 'फ़ाइन', 'पेनल्टी']
 };
 export const FIELDS = ['savings', 'repayment', 'interest', 'fine'];
 
@@ -361,6 +361,12 @@ export function parseAttendance(text, { members = [] } = {}) {
 export function needsPaymentClarification(text) {
   const words = tokenize(text).join(' ');
   return /(?:डालने|देने|भरने|चुकाने|करने|जमा करने) वाल[ाीे]|(?:डालू|दू|करू|भरू|चुकाऊ)[ंँ]?ग[ाी]|नहीं (?:दिया|दी|दिए|जमा किय[ाे])|\b(?:will (?:pay|deposit|save)|going to (?:pay|deposit)|did not pay|haven't paid|not paid)\b|கட்டவில்லை|செலுத்தவில்லை|கட்டுவேன்|செலுத்துவேன்|போடப்போறேன்/i.test(words);
+}
+
+// "What did you ask?" / "say it again": the speaker wants the last prompt repeated, not a clarification.
+export function asksRepeat(text) {
+  const words = tokenize(text).join(' ');
+  return /क्या (?:पूछा|बोला|बोले|कहा|कहे|चीज़|चीज)|फिर से (?:बोल|पूछ|कह|बता)|दोबारा|समझ नहीं|सुनाई नहीं|\b(?:what did you (?:say|ask)|repeat|say (?:that |it )?again|pardon|come again|didn ?t (?:hear|understand)|kya (?:poocha|pucha|bola|kaha)|phir se|dobara|enna (?:sonneenga|ketteenga|sonninga|kettinga)|marupadi|puriyala)\b|என்ன (?:கேட்ட|சொன்ன)|மறுபடி|திரும்ப(?:ச்)? சொல்|புரியல|புரியவில்லை|கேட்கல/i.test(words);
 }
 
 export function asksExpectedCash(text) {

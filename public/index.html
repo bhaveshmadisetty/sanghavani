@@ -25,7 +25,7 @@
     </div>
   </header>
 
-  <div id="banner" class="banner" role="status" hidden></div>
+  <div id="banner" class="banner" role="status" hidden><span id="bannerText"></span><button id="bannerClose" class="banner-x" type="button" aria-label="Dismiss">✕</button></div>
 
   <main>
     <!-- Setup -->
@@ -98,7 +98,8 @@
       </section>
 
       <section class="panel" aria-labelledby="pastTitle">
-        <h3 id="pastTitle">Past meetings</h3>
+        <div class="past-head"><h3 id="pastTitle">Past meetings · sealed chain</h3><button id="verifyBtn" class="btn" type="button">Verify books</button></div>
+        <p id="verifyResult" class="verify-result" role="status" hidden></p>
         <ul id="pastList" class="past"></ul>
       </section>
     </section>
@@ -148,7 +149,8 @@
             <div class="mic-row">
               <button id="micBtn" class="mic" type="button" aria-pressed="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9h-2Z"/></svg>
-                <span id="micLabel">Tap to speak</span>
+                <span class="mic-text"><span id="micLabel">Tap to speak</span><span id="micSub" class="mic-sub"></span></span>
+                <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
               </button>
               <div class="actions">
                 <button id="yesBtn" class="btn ok" type="button" hidden>✓ Correct</button>
