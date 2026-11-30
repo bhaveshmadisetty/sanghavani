@@ -87,7 +87,8 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
     if (url.pathname === '/api/translate' && req.method === 'POST') {
       const b = await jsonBody(req);
       if (!LOCALES.has(b.target) || typeof b.text !== 'string' || !b.text.trim() || b.text.length > 2000) throw new ServiceError('Invalid translation request.', 400);
-      return send(res, 200, { text: await provider(req).translate(b.text, 'en-IN', b.target) });
+      const source = LOCALES.has(b.source) ? b.source : 'en-IN';   // the ledger chat also translates questions into English
+      return send(res, 200, { text: await provider(req).translate(b.text, source, b.target) });
     }
     if (url.pathname === '/api/tts' && req.method === 'POST') {
       const sarvam = provider(req);

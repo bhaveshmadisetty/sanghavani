@@ -103,11 +103,12 @@ async function say({ say: text, gloss, translate }, log) {
   let voiceLang = lang();
   if (translate) {
     gloss = '';
-    const meeting = S.meeting;
+    const meeting = S.meeting, wasMeeting = inMeeting();
     if (sarvamReady()) {
       try {
         const reply = await aiRequest('/api/translate', { text, target: SPEECH_LOCALE[voiceLang] }, tabKey());
-        if (S.meeting !== meeting || !inMeeting() || lang() !== voiceLang) return;
+        // Drop the line if the meeting moved on, or the ledger page was left, while it was being translated.
+        if ((wasMeeting ? S.meeting !== meeting || !inMeeting() : inMeeting()) || lang() !== voiceLang) return;
         gloss = text;
         text = reply.text;
       } catch { voiceLang = 'en'; }
@@ -493,10 +494,20 @@ async function answer(question, { self = null, log } = {}) {
   const group = inMeeting() ? S.group : groupById(S.viewId);
   const meetings = inMeeting() ? S.meetings : meetingsOf(store.history, group.id);
   const previous = lastAnswer?.groupId === group.id ? lastAnswer : null;
-  const rule = answerQuestion(question, { group, meetings, lang: group.lang, self, previous });
+  // The rules read and write Hindi, Tamil and English. Any other meeting language is bridged through
+  // English with Sarvam: the question is translated in, the rule's answer is translated back out.
+  // Without a key the rules still try (names and digits work in any script) and answer in English.
+  const native = ['ta', 'hi', 'en'].includes(group.lang);
+  let asked = question;
+  if (!native && sarvamReady() && /[^\x00-\x7f]/.test(question)) {
+    try { asked = (await aiRequest('/api/translate', { text: question, source: SPEECH_LOCALE[group.lang], target: 'en-IN' }, tabKey())).text || question; }
+    catch { /* keep the original words */ }
+  }
+  const reply = r => native ? r : { say: r.say, translate: true };
+  const rule = answerQuestion(asked, { group, meetings, lang: native ? group.lang : 'en', self, previous });
   if (rule) lastAnswer = { groupId: group.id, memberId: rule.memberId, intent: rule.intent };
-  const preset = ASK_EXAMPLES[group.lang]?.(group).includes(question);
-  if (rule && (!server.localAI || preset)) return say(rule, log);
+  const preset = (ASK_EXAMPLES[group.lang] || ASK_EXAMPLES.en)(group).includes(question);
+  if (rule && (!server.localAI || preset)) return say(reply(rule), log);
   if (server.localAI || sarvamReady()) {
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
@@ -508,7 +519,7 @@ async function answer(question, { self = null, log } = {}) {
     } catch (e) { notice(e.message, log); }
     finally { status.remove(); }
   }
-  return say(dontKnow(group), log);
+  return say(reply(dontKnow(group, native ? group.lang : 'en')), log);
 }
 
 const ASK_EXAMPLES = {
