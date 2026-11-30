@@ -187,7 +187,7 @@ async function heard(text, alternatives = [text], who) {
   try {
     const members = S.group.members;
     const L = lang();
-    let meaning;
+    let meaning, shown = false;
     if (S.lastPrompt && asksRepeat(text) && !Object.keys(parseEntry(text, { members, lang: L }).fields).length) {
       addBubble('member', who || (S.phase === 'entries' ? member(S.currentId)?.name : 'Leader'), text);
       return await ask(S.lastPrompt);
@@ -212,17 +212,21 @@ async function heard(text, alternatives = [text], who) {
         meaning = { intent: 'clarify', marks: {}, fields: {} };
       }
       if (S.meeting !== meeting || S.phase !== phase) return;
+      // An empty "clarify" means the AI could not read the turn: let the tested rule parser try it.
+      if (meaning?.intent === 'clarify' && !Object.keys(meaning.fields || {}).length && !Object.keys(meaning.marks || {}).length) {
+        meaning = null; shown = true;
+      }
     }
     if (S.phase === 'attendance') {
       if (!meaning) text = best(alternatives, a => Object.keys(parseAttendance(a, { members })).length);
-      if (!meaning) addBubble('member', who || 'Leader', text);
+      if (!meaning && !shown) addBubble('member', who || 'Leader', text);
       await onAttendance(text, meaning);
     } else if (S.phase === 'entries') {
       if (!meaning && !needsPaymentClarification(text)) text = best(alternatives, a => { const r = parseEntry(a, { members, lang: L }); return Object.keys(r.fields).length * 2 + (r.confirm || r.usual ? 1 : 0); });
-      if (!meaning) addBubble('member', who || member(S.currentId)?.name || 'Member', text);
+      if (!meaning && !shown) addBubble('member', who || member(S.currentId)?.name || 'Member', text);
       await onEntry(text, meaning);
     } else if (S.phase === 'close') {
-      if (!meaning) addBubble('member', who || 'Leader', text);
+      if (!meaning && !shown) addBubble('member', who || 'Leader', text);
       await onCash(text, meaning);
     }
   } finally {

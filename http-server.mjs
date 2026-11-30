@@ -167,7 +167,8 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
         JSON.stringify({phase:b.phase, roster:b.roster, current:b.current, pending:b.pending, utterance, original:b.text}),
         {maxTokens:Math.min(2048, 600 + 24 * b.roster.length), json:true});
       let j;
-      try { j = JSON.parse(out.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'')); } catch { j = null; }
+      try { j = JSON.parse(out.match(/\{[\s\S]*\}/)?.[0] || ''); } catch { j = null; }
+      if (!j) console.warn('meeting-turn: unreadable model reply', JSON.stringify(out.slice(0, 300)));
       const unclear = () => send(res, 200, { intent: 'clarify', fields: {}, marks: {}, memberId: null });
       const validAmount = v => Number.isSafeInteger(v) && v >= 0 && v <= 1000000;
       const ids = new Set(b.roster.map(m => m.id));
