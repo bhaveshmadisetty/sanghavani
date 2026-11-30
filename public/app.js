@@ -488,10 +488,13 @@ function finish() {
 
 // ---------- questions ----------
 /** Keep preset lookups deterministic and use the local model for open-ended ledger questions. */
+let lastAnswer = null;   // { groupId, memberId, intent } of the last rule answer, for follow-ups like "why?"
 async function answer(question, { self = null, log } = {}) {
   const group = inMeeting() ? S.group : groupById(S.viewId);
   const meetings = inMeeting() ? S.meetings : meetingsOf(store.history, group.id);
-  const rule = answerQuestion(question, { group, meetings, lang: group.lang, self });
+  const previous = lastAnswer?.groupId === group.id ? lastAnswer : null;
+  const rule = answerQuestion(question, { group, meetings, lang: group.lang, self, previous });
+  if (rule) lastAnswer = { groupId: group.id, memberId: rule.memberId, intent: rule.intent };
   const preset = ASK_EXAMPLES[group.lang]?.(group).includes(question);
   if (rule && (!server.localAI || preset)) return say(rule, log);
   if (server.localAI || sarvamReady()) {

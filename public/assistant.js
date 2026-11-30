@@ -24,6 +24,7 @@ const WORDS = {
   group: ['group', 'total', 'all', 'everyone', 'corpus', 'kuzhu', 'motham', 'mothama', 'குழு', 'குழுவின்', 'மொத்தம்', 'மொத்த', 'எல்லாரும்',
     'samooh', 'samuh', 'kul', 'sab', 'sabka', 'समूह', 'कुल', 'सब', 'सबका'],
   due: ['due', 'next', 'pay', 'kattanum', 'katta', 'கட்டணும்', 'கட்ட', 'அடுத்த', 'dena', 'dene', 'देना', 'देने', 'agli', 'अगली'],
+  why: ['why', 'reason', 'kyon', 'kyun', 'kyu', 'kyo', 'क्यों', 'क्यूँ', 'क्यूं', 'क्यो', 'वजह', 'कारण', 'yen', 'yaen', 'ஏன்', 'காரணம்'],
   health: ['health', 'score', 'panchasutra', 'rating', 'status', 'nilai', 'நிலை', 'பஞ்சசூத்திரம்', 'हालत', 'स्थिति', 'पंचसूत्र', 'halat']
 };
 
@@ -49,6 +50,9 @@ const A = {
     last: (d, p, t) => `கடந்த கூட்டம் ${d}: ${p} பேர் வந்தார்கள், வசூல் ${t} ${RS.ta}.`,
     noMeeting: () => 'இன்னும் கூட்டம் பதிவாகவில்லை.',
     health: (s, miss) => `பஞ்சசூத்திர மதிப்பெண் 5-க்கு ${s}.` + (miss.length ? ` கவனிக்க வேண்டியது: ${miss}.` : ' எல்லாம் சரியாக உள்ளது.'),
+    whyCannot: (n, s, r, cap, l) => `${n} சேமிப்பு ${s} ${RS.ta}. விதிப்படி கடன் சேமிப்பின் ${r} மடங்கு, அதாவது ${cap} ${RS.ta} வரை. ஏற்கனவே ${l} ${RS.ta} கடன் மீதி உள்ளதால் இப்போது புதிய கடன் கிடைக்காது.`,
+    whyCan: (n, s, r, cap, l, lim) => `${n} சேமிப்பு ${s} ${RS.ta}, அதனால் கடன் ${r} மடங்கு அதாவது ${cap} ${RS.ta} வரை. ஏற்கனவே ${l} ${RS.ta} மீதி, எனவே ${cap} − ${l} = ${lim} ${RS.ta} வரை புதிய கடன் கிடைக்கும்.`,
+    notRecorded: () => 'இதற்கான காரணம் கணக்கில் பதிவு செய்யப்படுவதில்லை. கணக்கில் சேமிப்பு, கடன், வருகை, செலுத்திய தொகை மட்டுமே உள்ளன.',
     dontKnow: ex => `இதற்கு பதில் தெரியவில்லை. உதாரணமாக இப்படிக் கேளுங்கள்: "${ex}க்கு எவ்வளவு கடன்?"`
   },
   hi: {
@@ -63,6 +67,9 @@ const A = {
     last: (d, p, t) => `पिछली बैठक ${d}: ${p} सदस्य आईं, कुल जमा ${t} ${RS.hi}।`,
     noMeeting: () => 'अभी कोई बैठक दर्ज नहीं हुई।',
     health: (s, miss) => `पंचसूत्र स्कोर 5 में से ${s}।` + (miss.length ? ` ध्यान दें: ${miss}।` : ' सब ठीक है।'),
+    whyCannot: (n, s, r, cap, l) => `${n} की बचत ${s} ${RS.hi} है। नियम से कर्ज़ बचत का ${r} गुना, यानी ${cap} ${RS.hi} तक हो सकता है। उन पर पहले से ${l} ${RS.hi} कर्ज़ बाकी है, इसलिए अभी नया कर्ज़ नहीं मिल सकता।`,
+    whyCan: (n, s, r, cap, l, lim) => `${n} की बचत ${s} ${RS.hi} है, इसलिए कर्ज़ ${r} गुना यानी ${cap} ${RS.hi} तक हो सकता है। ${l} ${RS.hi} पहले से बाकी हैं, तो ${cap} − ${l} = ${lim} ${RS.hi} तक नया कर्ज़ मिल सकता है।`,
+    notRecorded: () => 'इसका कारण हिसाब में दर्ज नहीं होता। हिसाब में सिर्फ़ बचत, कर्ज़, हाज़िरी और जमा रकम होती है।',
     dontKnow: ex => `इसका जवाब नहीं मिला। ऐसे पूछिए: "${ex} का कितना कर्ज़ है?"`
   },
   en: {
@@ -77,6 +84,9 @@ const A = {
     last: (d, p, t) => `Last meeting ${d}: ${p} members came, ${t} rupees collected.`,
     noMeeting: () => 'No meeting has been recorded yet.',
     health: (s, miss) => `Panchasutra score ${s} out of 5.` + (miss.length ? ` Needs attention: ${miss}.` : ' Everything is on track.'),
+    whyCannot: (n, s, r, cap, l) => `${n} has ${s} rupees in savings. The group allows loans up to ${r} times savings, which is ${cap} rupees. She already owes ${l} rupees, so there is no room for a new loan yet.`,
+    whyCan: (n, s, r, cap, l, lim) => `${n} has ${s} rupees in savings, so loans can go up to ${r} times that, ${cap} rupees. She already owes ${l} rupees, so ${cap} − ${l} = ${lim} rupees is available.`,
+    notRecorded: () => 'The reason is not recorded. The books only hold savings, loans, attendance and payments.',
     dontKnow: ex => `I could not find that. Try asking: "How much loan does ${ex} have?"`
   }
 };
@@ -97,15 +107,27 @@ function build(lang, key, ...args) {
  * self: the member whose turn it is, for questions that name nobody.
  * Names are given as functions of the output language so the gloss uses the Latin spelling.
  */
-export function answerQuestion(text, { group, meetings = [], lang = group.lang, today, self = null } = {}) {
+export function answerQuestion(text, { group, meetings = [], lang = group.lang, today, self = null, previous = null } = {}) {
   const tokens = tokenize(text);
   let m = null;
   for (const t of tokens) { m = findMember(t, group.members); if (m) break; }
+  // A follow-up such as "why can't she?" is about the member the last answer was about.
+  const prev = previous && group.members.find(x => x.id === previous.memberId);
+  if (!m && prev && !has(tokens, WORDS.group)) m = prev;
   // In a meeting, "how much loan do I have?" is about the member whose turn it is.
   if (!m && self && ![WORDS.group, WORDS.overdue, WORDS.absent, WORDS.last, WORDS.health, WORDS.meeting].some(w => has(tokens, w))) m = self;
   const nm = mem => L => (L === 'en' ? mem.name : mem.native || mem.name);
   const names = mems => L => list(mems.map(x => nm(x)(L)), L);
-  const out = (intent, key, ...args) => ({ ...build(lang, key, ...args), intent });
+  const out = (intent, key, ...args) => ({ ...build(lang, key, ...args), intent, memberId: m?.id || null });
+
+  if (has(tokens, WORDS.why)) {
+    // Only the loan limit has a reason in the books; motives and excuses are not recorded.
+    if (m && (has(tokens, WORDS.eligible) || has(tokens, WORDS.loan) || previous?.intent === 'eligible')) {
+      const r = rulesOf(group).loanRatio, cap = Math.round(m.savings * r), lim = loanLimit(m, group);
+      return lim > 0 ? out('eligible', 'whyCan', nm(m), m.savings, r, cap, m.loan, lim) : out('eligible', 'whyCannot', nm(m), m.savings, r, cap, m.loan);
+    }
+    return out('why', 'notRecorded');
+  }
 
   if (has(tokens, WORDS.health)) {
     const h = groupHealth(group, meetings, today);

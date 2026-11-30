@@ -162,3 +162,15 @@ test('Hindi loanwords name the category, and "what did you ask?" is a repeat req
   for (const t of ['क्या चीज़? आपने क्या पूछा मेरे से?', 'sorry, what did you say?', 'மறுபடி சொல்லுங்க', 'kya bola aapne']) assert.ok(asksRepeat(t), t);
   for (const t of ['बचत सौ', 'Lakshmi savings 100', 'repeatedly 100']) assert.equal(asksRepeat(t), false, t);
 });
+
+test('ledger chat explains why a member can or cannot borrow, and follows up on the last member', async () => {
+  const { answerQuestion } = await import('../public/assistant.js');
+  const g = SEED_GROUPS.find(x => x.id === 'ujala');
+  const first = answerQuestion('गीता को कितना कर्जा मिल सकता है?', { group: g });
+  assert.equal(first.intent, 'eligible');
+  const why = answerQuestion('क्यों नहीं ले सकती है?', { group: g, previous: { memberId: first.memberId, intent: first.intent } });
+  assert.match(why.say, /गीता/);
+  assert.match(why.say, /3500/);
+  assert.match(why.say, /6000/);
+  assert.equal(answerQuestion('शबाना क्यों नहीं आई?', { group: g }).intent, 'why');
+});

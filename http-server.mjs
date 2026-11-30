@@ -124,7 +124,8 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
           throw new ServiceError('The local ledger model could not finish this answer. Try again or ask a shorter question.', 503, 'local-ai');
         }
       }
-      return send(res, 200, { answer: await provider(req).chat(instructions, prompt), source: 'sarvam' });
+      // sarvam-105b reasons before answering; a small budget can be used up before any answer is written.
+      return send(res, 200, { answer: await provider(req).chat(instructions, prompt, { maxTokens: 2048 }), source: 'sarvam' });
     }
     if (url.pathname === '/api/understand' && req.method === 'POST') {
       const body = await jsonBody(req);
@@ -136,7 +137,7 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
         'and possibly mis-transcribed by speech recognition. "repayment" is a loan instalment paid back. Reply with ONLY a JSON object: ' +
         '{"member": one of the given names or null, "savings": integer or null, "repayment": integer or null, "interest": integer or null, ' +
         '"fine": integer or null, "confirm": "yes" | "no" | null}. Amounts are in rupees. Do not guess amounts that were not said.',
-        `Members: ${names.join(', ')}\nSentence: ${body.text}`, { maxTokens: 500 });
+        `Members: ${names.join(', ')}\nSentence: ${body.text}`, { maxTokens: 2048 });
       return send(res, 200, cleanUnderstanding(out, names));
     }
     if (url.pathname === '/api/meeting-turn' && req.method === 'POST') {
@@ -165,7 +166,7 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
         'Only a plain acceptance/rejection of the pending prompt is yes/no. During final review (pending.kind=review), naming a member to revisit, even just their name, is edit. ' +
         'For the cash phase return cashCount for an actual count; questions about expected cash are question, never cash. Never change an amount to fit balances.',
         JSON.stringify({phase:b.phase, roster:b.roster, current:b.current, pending:b.pending, utterance, original:b.text}),
-        {maxTokens:Math.min(2048, 600 + 24 * b.roster.length), json:true});
+        {maxTokens:Math.min(4096, 2048 + 24 * b.roster.length), json:true});
       let j;
       try { j = JSON.parse(out.match(/\{[\s\S]*\}/)?.[0] || ''); } catch { j = null; }
       if (!j) console.warn('meeting-turn: unreadable model reply', JSON.stringify(out.slice(0, 300)));
