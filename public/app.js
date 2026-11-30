@@ -45,6 +45,16 @@ function setTabKey(k) { try { k ? sessionStorage.setItem(TAB_KEY, k) : sessionSt
 
 let store = loadStore();
 const settings = loadSettings();
+
+// Another tab saved: take its books, so this tab neither hides new groups nor overwrites them with a stale copy.
+// A meeting in progress keeps its own state; it is merged into the fresh books when it closes.
+window.addEventListener('storage', e => {
+  if (e.key === STORE || e.key === null) {
+    store = loadStore();
+    if (!inMeeting() && S.phase !== 'done') render();
+  }
+  if (e.key === SETTINGS_KEY) { Object.assign(settings, loadSettings()); if (!inMeeting()) render(); }
+});
 const server = { sarvam: false, keyFromUi: true, reachable: false };
 
 // ---------- state ----------
