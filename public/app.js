@@ -11,6 +11,8 @@ import { answerQuestion, dontKnow, isQuestion, ledgerContext, CHECK_LABEL } from
 import { toTanglish, hasTamil } from './translit.js';
 import { LANG_NAME, SPEECH_LOCALE, BULBUL_LANGS } from './languages.js';
 import { startDemoAudio, stopDemoAudio, speakDemoLine } from './demo-audio/player.js';
+import { initPageLanguage } from './ui-text.js';
+initPageLanguage();
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -839,7 +841,7 @@ function renderMic() {
 function renderScript() {
   const tamilOnScreen = S.phase === 'setup' ? store.groups.some(g => (nextLanguage || g.lang) === 'ta') : lang() === 'ta';
   $('scriptBtn').hidden = !tamilOnScreen;
-  $('scriptBtn').textContent = settings.tanglish ? 'Show: Tanglish' : 'Show: தமிழ்';
+  $('scriptBtn').textContent = settings.tanglish ? 'Tamil text: English letters' : 'Tamil text: native';
   $('scriptBtn').setAttribute('aria-pressed', String(settings.tanglish));
 }
 

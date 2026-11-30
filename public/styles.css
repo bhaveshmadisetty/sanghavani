@@ -324,3 +324,16 @@ dialog::backdrop { background: rgba(20, 10, 5, .45); }
 .mic.speaking:disabled { opacity: 1; cursor: default; }
 .mic.small-mic { min-height: 48px; width: 48px; padding: 2px; justify-content: center; }
 .mic.small-mic svg { width: 40px; height: 40px; padding: 7px; }
+
+/* "How it works" brief and page language: quiet by default, one tap to open */
+.how-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; max-width: 760px; margin-top: 14px; }
+.how { flex: 1 1 320px; min-width: 0; }
+.how summary { cursor: pointer; color: var(--brand); font-weight: 600; width: fit-content; }
+.how[open] { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; box-shadow: var(--shadow); }
+.how ol { margin: 10px 0 8px; padding-left: 22px; display: grid; gap: 6px; }
+.page-lang { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
+.page-lang select { border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); padding: 4px 10px; font: inherit; }
+.page-lang { margin-left: auto; }
+@media (max-width: 560px) { .page-lang { order: -1; } }
+/* wide letter-spacing breaks up Indic letters */
+:root:not([lang="en"]) .section-title, :root:not([lang="en"]) .panel h3 { letter-spacing: 0; }

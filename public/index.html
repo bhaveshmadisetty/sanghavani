@@ -16,7 +16,7 @@
       <img src="icon.svg" alt="" width="36" height="36">
       <span>
         <strong>Sanghavani</strong>
-        <small lang="sa">संघवाणी · <span lang="ta">குழு குரல்</span></small>
+        <small data-ui="tagline">Voice ledger for self-help groups</small>
       </span>
     </a>
     <div class="top-actions">
@@ -31,14 +31,22 @@
     <!-- Setup -->
     <section id="setup" class="view">
       <div class="hero">
-        <h1>Speak the meeting.<br><em>Every woman hears her own record.</em></h1>
-        <p>Members report savings and loan repayments in the group’s meeting language. Each member reviews her entry and new balance, and the group can make corrections before closing the register.</p>
-        <button class="btn primary" type="button" data-demo="showcase">▶ Start demo</button>
-        <small>Automatic Hindi walkthrough with simulated voices</small>
+        <h1><span data-ui="h1a">Speak the meeting.</span><br><em data-ui="h1b">Every woman hears her own record.</em></h1>
+        <p data-ui="heroP">Members report savings and loan repayments in the group’s meeting language. Each member reviews her entry and new balance, and the group can make corrections before closing the register.</p>
+        <button class="btn primary" type="button" data-demo="showcase" data-ui="demo">▶ Start demo</button>
+        <small data-ui="demoNote">Automatic Hindi walkthrough with simulated voices</small>
+      </div>
+      <div class="how-row">
+        <details class="how">
+          <summary data-ui="howTitle">How it works</summary>
+          <ol id="howList"></ol>
+          <p class="muted small" data-ui="note">No account or API key is needed. The books stay in this browser.</p>
+        </details>
+        <label class="page-lang"><span aria-hidden="true">🌐</span><select id="pageLang" aria-label="Page language" title="Page language"></select></label>
       </div>
       <div class="section-head">
-        <h2 class="section-title">Your groups</h2>
-        <button id="newGroupBtn" class="btn primary" type="button">+ New group</button>
+        <h2 class="section-title" data-ui="groups">Your groups</h2>
+        <button id="newGroupBtn" class="btn primary" type="button" data-ui="newGroup">+ New group</button>
       </div>
       <div id="groupCards" class="cards"></div>
       <details class="history" id="historyBox" hidden>
@@ -194,7 +202,7 @@
   <dialog id="settings">
     <form method="dialog" class="settings">
       <h2>Voice settings</h2>
-      <button id="scriptBtn" class="pill" type="button" aria-pressed="false" title="Show Tamil in Tamil letters or in English letters (Tanglish)">Show: தமிழ்</button>
+      <button id="scriptBtn" class="pill" type="button" aria-pressed="false" title="Show Tamil in Tamil letters or in English letters (Tanglish)">Tamil text: native</button>
       <fieldset>
         <legend>Speech engine</legend>
         <label><input type="radio" name="engine" value="auto"> Automatic <small>(Sarvam if a key is set, otherwise Chrome)</small></label>
