@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sanghavani · Pitch deck</title>
+<style>
+  /* Printed to PDF by scripts/build-pitch.mjs. One <section> = one 1920×1080 page. Fonts are Windows/system fonts so the build works offline. */
+  :root {
+    --ink: #2A1A10; --cream: #FBF6EE; --paper: #FFFDF8; --rust: #7A2E12; --gold: #E0A526;
+    --muted: #6E5A4B; --soft: #E9DCCB; --line: #E6D7C3; --ok: #1F7A4D; --warn: #B3441E;
+  }
+  @page { size: 1920px 1080px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--cream); color: var(--ink); }
+  body { font-family: "Segoe UI", "Nirmala UI", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  section { width: 1920px; height: 1080px; padding: 110px 128px 96px; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; background: var(--cream); }
+  section:last-child { page-break-after: auto; }
+  section.dark { background: var(--ink); color: var(--cream); }
+  section.rust { background: var(--rust); color: #FFF7E8; }
+  .eyebrow { font-size: 26px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: var(--rust); margin: 0 0 22px; }
+  .dark .eyebrow, .rust .eyebrow { color: var(--gold); }
+  h1 { font-size: 132px; line-height: 1; margin: 0; font-weight: 800; letter-spacing: -1px; }
+  h2 { font-size: 64px; line-height: 1.1; margin: 0 0 40px; font-weight: 800; max-width: 1600px; }
+  h3 { font-size: 34px; margin: 0 0 12px; font-weight: 700; }
+  p { margin: 0; }
+  .lede { font-size: 44px; line-height: 1.3; color: var(--gold); margin-top: 28px; max-width: 1400px; }
+  .body { font-size: 30px; line-height: 1.45; color: var(--muted); }
+  .dark .body, .rust .body { color: var(--soft); }
+  .small { font-size: 24px; line-height: 1.4; color: var(--muted); }
+  .dark .small, .rust .small { color: var(--soft); }
+  .foot { position: absolute; left: 128px; right: 128px; bottom: 44px; display: flex; justify-content: space-between; font-size: 22px; color: var(--muted); }
+  .dark .foot, .rust .foot { color: var(--soft); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .card { background: var(--paper); border: 2px solid var(--line); border-radius: 24px; padding: 32px 34px; }
+  .card .body { font-size: 27px; }
+  .card.ink { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+  .card.ink h3 { color: var(--gold); }
+  .card.ink .body { color: var(--soft); }
+  .num { font-size: 104px; font-weight: 800; color: var(--rust); line-height: 1; }
+  .numlabel { font-size: 30px; color: var(--muted); margin-top: 12px; }
+  .say { font-size: 30px; font-weight: 700; color: var(--rust); margin: 6px 0 10px; }
+  .step-n { width: 60px; height: 60px; border-radius: 50%; background: var(--rust); color: var(--paper); font-size: 30px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+  .card.ink .step-n { background: var(--gold); color: var(--ink); }
+  ul.list { margin: 0; padding-left: 34px; font-size: 28px; line-height: 1.5; color: var(--muted); }
+  ul.list li { margin-bottom: 10px; }
+  ul.list b { color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; font-size: 23px; line-height: 1.32; }
+  th { text-align: left; font-size: 22px; letter-spacing: 2px; text-transform: uppercase; color: var(--rust); padding: 0 18px 14px 0; border-bottom: 3px solid var(--rust); }
+  td { vertical-align: top; padding: 11px 18px 11px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+  td:first-child { color: var(--ink); font-weight: 700; width: 20%; }
+  .formula { font-size: 30px; line-height: 1.35; padding: 18px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 520px 1fr; gap: 30px; }
+  .formula b { color: var(--rust); }
+  .formula span { color: var(--muted); }
+  .pill { display: inline-block; font-size: 26px; font-weight: 700; background: var(--gold); color: var(--ink); border-radius: 999px; padding: 10px 26px; margin: 0 14px 14px 0; }
+  .weeks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+  .weeks .card h3 { color: var(--rust); }
+  .tag { font-size: 22px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--ok); margin-bottom: 10px; }
+  .tag.next { color: var(--warn); }
+  .wave { position: absolute; right: 128px; bottom: 150px; }
+  a { color: inherit; text-decoration: none; }
+  .src { margin-top: auto; padding-top: 24px; font-size: 21px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- 1. Cover -->
+<section class="dark">
+  <svg class="wave" width="560" height="200" viewBox="0 0 560 200" aria-hidden="true"><g fill="#E0A526"><rect x="0" y="80" width="24" height="40" rx="12"/><rect x="48" y="55" width="24" height="90" rx="12"/><rect x="96" y="20" width="24" height="160" rx="12"/><rect x="144" y="45" width="24" height="110" rx="12"/><rect x="192" y="0" width="24" height="200" rx="12"/><rect x="240" y="35" width="24" height="130" rx="12"/><rect x="288" y="65" width="24" height="70" rx="12"/><rect x="336" y="25" width="24" height="150" rx="12"/><rect x="384" y="50" width="24" height="100" rx="12"/><rect x="432" y="75" width="24" height="50" rx="12"/><rect x="480" y="60" width="24" height="80" rx="12"/><rect x="528" y="85" width="24" height="30" rx="12"/></g></svg>
+  <div style="margin-top:150px">
+    <p class="eyebrow">India Runs on Voice · Round 2 · Livelihoods and small business</p>
+    <h1>Sanghavani</h1>
+    <p class="lede">A voice ledger for women’s self-help group meetings. Speak the meeting. Every woman hears her own record.</p>
+  </div>
+  <div class="foot"><span>Bhavesh Madisetty · November 2026</span><span>Live: sanghavani.vercel.app · Code: github.com/bhaveshmadisetty/sanghavani</span></div>
+</section>
+
+<!-- 2. Problem -->
+<section>
+  <p class="eyebrow">The problem</p>
+  <h2>The group’s money lives in a register most members can’t check</h2>
+  <div class="grid2" style="margin-bottom:44px">
+    <div><p class="num">10 crore+</p><p class="numlabel">women save together under DAY-NRLM</p></div>
+    <div><p class="num">~94 lakh</p><p class="numlabel">self-help groups, meeting every week or month</p></div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>One person writes</h3><p class="body">A bookkeeper, ideally educated to 10th standard, records every member’s savings, repayment, interest and fine by hand.</p></div>
+    <div class="card"><h3>Members can’t read it</h3><p class="body">Leaders often hold passbooks because most members are illiterate. A wrong entry or a payment credited to the wrong person goes unnoticed.</p></div>
+    <div class="card"><h3>Records are weak</h3><p class="body">Most groups rely on the promoting agency for records, with concerns about clarity and accuracy. Control of the accounts is linked to elite capture.</p></div>
+  </div>
+  <p class="src">Sources: DAY-NRLM figures via PIB (Nov 2026); Goa GIPARD bookkeeper module (2023); Hans India (2017); IFMR LEAD SHG–bank linkage study; Vandewalle (Graduate Institute).</p>
+</section>
+
+<!-- 3. Solution -->
+<section>
+  <p class="eyebrow">The solution</p>
+  <h2>Replace the register with one spoken, confirmed sentence per member</h2>
+  <div class="grid4">
+    <div class="card"><div class="step-n">1</div><h3>Speak</h3><p class="say">“सुनीता बचत सौ, किस्त पाँच सौ”</p><p class="body">One sentence in her meeting language, mixed English welcome.</p></div>
+    <div class="card"><div class="step-n">2</div><h3>Hear it back</h3><p class="body">Sanghavani reads the amounts and her new balance aloud, and flags anything unusual.</p></div>
+    <div class="card"><div class="step-n">3</div><h3>Confirm</h3><p class="body">She says “हाँ” / “சரி”, or corrects only what was wrong, even in the middle of someone else’s turn.</p></div>
+    <div class="card ink"><div class="step-n">4</div><h3>Sealed</h3><p class="body">Each entry joins a SHA-256 hash chain. Change any amount later and the seal breaks.</p></div>
+  </div>
+  <p class="body" style="margin-top:44px;max-width:1600px">Around that core: attendance in one sentence (“everyone came, only Meena is absent”), a cash-box check at the close, and a WhatsApp summary and register CSV for every meeting.</p>
+</section>
+
+<!-- 4. Why voice -->
+<section class="dark">
+  <p class="eyebrow">Why voice</p>
+  <h2>Members who can’t read the book can still listen and say “yes”</h2>
+  <div class="grid3">
+    <div class="card ink"><h3>Built for listening</h3><p class="body">The read-back turns a private ledger line into something every member hears, in front of the whole group, before it is sealed.</p></div>
+    <div class="card ink"><h3>One shared phone</h3><p class="body">The leader or bookkeeper runs it on one phone or laptop. Members install nothing and need no account or literacy.</p></div>
+    <div class="card ink"><h3>No forms at all</h3><p class="body">Attendance, entries, corrections, questions and the cash count are all spoken. Typing stays available as a fallback.</p></div>
+  </div>
+  <p class="body" style="margin-top:44px">Closest work: LokOS (government platform where trained e-bookkeepers type SHG records) and MoneyPurse (digital SHG bookkeeping, no voice). To our knowledge, no deployed voice-first SHG bookkeeping tool exists in Tamil.</p>
+</section>
+
+<!-- 5. What works today -->
+<section>
+  <p class="eyebrow">What works today</p>
+  <h2>A working prototype, live and key-free</h2>
+  <div class="grid2">
+    <ul class="list">
+      <li><b>Full meeting by voice:</b> attendance, member entries, read-back, corrections, cash count, sealed close.</li>
+      <li><b>Checks before sealing:</b> savings far above her usual (“sau” misheard as “hazaar”), interest due but not said, repayment larger than the loan.</li>
+      <li><b>“Same as usual”:</b> proposes her last entry with today’s interest, still read back.</li>
+      <li><b>Ask the ledger by voice:</b> “How much can Geeta borrow?”, “Why can’t she?”, “Who hasn’t repaid?”</li>
+    </ul>
+    <ul class="list">
+      <li><b>Panchasutra health score</b> and reminders for missed meetings and instalments.</li>
+      <li><b>Verify books:</b> one tap re-checks every seal in the chain.</li>
+      <li><b>Languages:</b> Hindi and Tamil work fully without any key. With a Sarvam key, meetings and ledger questions work in other Indian languages through Sarvam’s speech, translation and AI.</li>
+      <li><b>Runs anywhere:</b> one <b>docker compose up</b>, or the live link. No secrets needed to start.</li>
+    </ul>
+  </div>
+  <p class="src">Live: sanghavani.vercel.app · Built-in demo: “▶ Start demo” plays a full five-member Hindi meeting with corrections and a cash recount.</p>
+</section>
+
+<!-- 6. Calculations -->
+<section>
+  <p class="eyebrow">How the numbers are worked out</p>
+  <h2>Every figure read aloud comes from fixed rules, not from an AI</h2>
+  <div>
+    <div class="formula"><b>Savings after</b><span>her savings so far + what she saves today</span></div>
+    <div class="formula"><b>Loan after</b><span>her loan − today’s repayment</span></div>
+    <div class="formula"><b>Interest due</b><span>1% a month of the loan still outstanding</span></div>
+    <div class="formula"><b>Due at the next meeting</b><span>fixed savings (₹100) + interest due</span></div>
+    <div class="formula"><b>New loan limit</b><span>2 × savings − loan already outstanding</span></div>
+    <div class="formula"><b>Cash expected in the box</b><span>cash before the meeting + everything paid today − digital payments</span></div>
+  </div>
+  <p class="body" style="margin-top:28px">These are defaults. Each group sets its own fixed savings, interest rate and loan multiple. AI only helps understand speech; the ledger arithmetic is deterministic and covered by automated tests.</p>
+</section>
+
+<!-- 7. Users and market -->
+<section>
+  <p class="eyebrow">Users and market</p>
+  <h2>Who uses it, and how many groups it can reach</h2>
+  <div class="grid3" style="margin-bottom:36px">
+    <div class="card"><h3>Runs the phone</h3><p class="body">The group leader or bookkeeper, one per group. Starts the meeting, handles the cash count, shares the summary.</p></div>
+    <div class="card"><h3>Speaks and confirms</h3><p class="body">Every member. She says her own entry and hears her new balance; no phone, literacy or install needed.</p></div>
+    <div class="card"><h3>Introduces it</h3><p class="body">Community resource persons and federation trainers, who already visit many groups and train bookkeepers.</p></div>
+  </div>
+  <div class="grid3">
+    <div><p class="num" style="font-size:84px">~94 lakh</p><p class="numlabel">SHGs nationally, 10 crore+ women</p></div>
+    <div><p class="num" style="font-size:84px">5.23 lakh</p><p class="numlabel">bank-linked SHGs in Tamil Nadu (60 lakh women)</p></div>
+    <div><p class="num" style="font-size:84px">57.4%</p><p class="numlabel">rural women with their own phone (NFHS-6); one phone per group is enough</p></div>
+  </div>
+  <p class="src">Sources: PIB-based DAY-NRLM report (Nov 2026); DT Next (3 Nov 2026); NFHS-6 via The News Minute (Jul 2026).</p>
+</section>
+
+<!-- 8. Dependencies -->
+<section>
+  <p class="eyebrow">Dependencies, costs and failure plans</p>
+  <h2 style="margin-bottom:28px">What it relies on, and what happens if it fails</h2>
+  <table>
+    <tr><th>Dependency</th><th>What it does</th><th>If it fails</th><th>Cost</th></tr>
+    <tr><td>Browser speech (Chrome / Edge)</td><td>Key-free recognition in Hindi and Tamil; read-backs with the device’s voice.</td><td>Type the turn instead; read-backs are shown as text. The meeting never blocks.</td><td>Free</td></tr>
+    <tr><td>Sarvam AI (optional key)</td><td>Saaras speech-to-text, Bulbul voices, translation, and an LLM for turns and questions the rules miss.</td><td>Falls back to browser speech and the built-in rule parser automatically; tested for empty or failed AI replies.</td><td>Usage-based; capped per server with MAX_SARVAM_REQUESTS</td></tr>
+    <tr><td>Hosting</td><td>Static page plus a small Node API (Vercel or any Docker host).</td><td>The page also runs as a static site with browser speech only.</td><td>Free tier today</td></tr>
+    <tr><td>Browser storage</td><td>Books stay on the group’s own device; no central server holds member data.</td><td>Clearing browser data erases books, so “Save backup” exports a file to restore on any device.</td><td>Free</td></tr>
+    <tr><td>Internet</td><td>Needed for speech recognition and Sarvam.</td><td>Typed entries and all ledger arithmetic, seals and checks work in the browser without a server.</td><td>Existing data plan</td></tr>
+  </table>
+  <p class="body" style="margin-top:26px"><b style="color:var(--ink)">If AI gets costly:</b> Sarvam is optional and sits behind one small server module, so a group can run free on browser speech, the request cap limits spend, and another speech or LLM provider can replace it without touching the ledger.</p>
+</section>
+
+<!-- 9. Launch plan -->
+<section>
+  <p class="eyebrow">Launch plan</p>
+  <h2>A six-week pilot built around real meetings</h2>
+  <div class="weeks">
+    <div class="card"><h3>Weeks 1–2 · Observe</h3><p class="body">Recruit five groups through one village organisation in a Tamil Nadu block and one Hindi-speaking block. Watch the paper workflow; record meeting time, corrections and cash differences.</p></div>
+    <div class="card"><h3>Weeks 3–4 · Compare</h3><p class="body">Run the phone beside the paper register, with consent. Compare every confirmed name, amount and closing count, and log where members need help correcting speech.</p></div>
+    <div class="card"><h3>Weeks 5–6 · Decide</h3><p class="body">A second bookkeeper leads unaided. Expand through federation trainers only if the last two meetings per group have no unexplained differences and at least four groups ask to continue.</p></div>
+  </div>
+  <div style="margin-top:44px">
+    <p class="small" style="margin-bottom:14px">Pilot measures</p>
+    <span class="pill">Wrong-member entries caught</span><span class="pill">Corrections before sealing</span><span class="pill">Minutes per meeting</span><span class="pill">Cash differences at close</span>
+  </div>
+  <p class="src">Targets and measures are pilot goals, not results.</p>
+</section>
+
+<!-- 10. Evidence and risks -->
+<section>
+  <p class="eyebrow">Evidence and honest risks</p>
+  <h2>What is verified, and what is not yet</h2>
+  <div class="grid2">
+    <div class="card"><p class="tag">Verified in software</p>
+      <ul class="list">
+        <li>44 automated tests and 8 real-browser checks pass.</li>
+        <li>Full Tamil and Hindi demo meetings reach their expected totals with a verified seal chain.</li>
+        <li>A clean Docker build from the public repo starts healthy with no keys.</li>
+        <li>Live deployment serves the app; Sarvam translation verified on it.</li>
+      </ul></div>
+    <div class="card"><p class="tag next">Not yet proven</p>
+      <ul class="list">
+        <li>No testing with real SHG members yet; this is the pilot’s first job.</li>
+        <li>Speech accuracy in noisy meetings and with regional accents.</li>
+        <li>Whether federations will adopt a tool outside LokOS, or want an export into it.</li>
+        <li>Long-term storage beyond one device and a backup file.</li>
+      </ul></div>
+  </div>
+</section>
+
+<!-- 11. Close -->
+<section class="rust">
+  <div style="margin-top:170px">
+    <p class="eyebrow">Sanghavani</p>
+    <h1 style="font-size:100px">Speak the meeting.<br>Every woman hears her own record.</h1>
+    <div style="margin-top:56px"><span class="pill">No API key needed to start</span><span class="pill">One docker command</span><span class="pill">Live today</span></div>
+  </div>
+  <div class="foot"><span>Live: sanghavani.vercel.app</span><span>Code: github.com/bhaveshmadisetty/sanghavani</span></div>
+</section>
+
+</body>
+</html>
