@@ -120,8 +120,23 @@ async function say({ say: text, gloss, translate }, log) {
   S.speaking = true; renderMic();
   const how = S.demo && S.group?.id === 'showcase' ? await speakDemoLine('Sanghavani', text)
     : await speak(text, voiceLang, { engine: engine(), key: tabKey(), sarvamReady: sarvamReady(), rate: settings.rate });
-  if (how === 'none') await sleep(Math.min(3500, 900 + text.length * 25));   // give people time to read
+  if (how === 'none') await readPause(Math.min(3500, 900 + text.length * 25));   // give people time to read
   S.speaking = false; renderMic();
+}
+
+// A member may answer before the read-back ends: hush() cuts the voice (or the reading pause) short,
+// and an answer given while the previous turn is still finishing runs as soon as it has.
+let skipRead = null, queuedAnswer = null;
+const readPause = ms => new Promise(resolve => {
+  const t = setTimeout(resolve, ms);
+  skipRead = () => { clearTimeout(t); resolve(); };
+});
+function hush() { stopSpeaking(); skipRead?.(); skipRead = null; }
+function answerNow(fn) {
+  if (!S.speaking) return fn();
+  stopDemo(); hush();
+  if (S.busy) queuedAnswer = fn;
+  else setTimeout(fn, 30);   // let the spoken line finish settling first
 }
 
 // ---------- turn driver ----------
@@ -243,6 +258,9 @@ async function heard(text, alternatives = [text], who) {
   } finally {
     S.busy = false;
     render();
+    const next = queuedAnswer;
+    queuedAnswer = null;
+    if (next && inMeeting()) next();
   }
 }
 
@@ -585,7 +603,7 @@ function stopDemo() {
 async function startMeeting(groupId, { demo = false } = {}) {
   if (demo && groupId === 'showcase') startDemoAudio();
   cancelQuestion();
-  stopSpeaking();
+  hush();
   if (demo) {   // demo meetings start from the illustrative books and never change the saved ones
     S.group = structuredClone(groupId === 'showcase' ? showcaseGroup : SEED_GROUPS.find(g => g.id === groupId));
     S.meetings = meetingsOf(seedHistory(), groupId);
@@ -617,7 +635,7 @@ function leaveMeeting() {
   clearRecovery();
   stopDemo();
   discardRecording();
-  stopSpeaking();
+  hush();
   const back = S.group?.id && groupById(S.group.id) ? S.group.id : null;
   S.group = null; S.meeting = null;
   S.phase = back ? 'group' : 'setup'; S.viewId = back;
@@ -626,7 +644,7 @@ function leaveMeeting() {
 }
 
 function openGroup(id) {
-  stopSpeaking();
+  hush();
   applyNextLanguage(id);
   S.phase = 'group'; S.viewId = id;
   $('askLog').innerHTML = '';
@@ -669,7 +687,7 @@ meetingLanguage.addEventListener('change', () => {
   }
   render();
 });
-function goHome() { stopSpeaking(); cancelQuestion(); S.phase = 'setup'; S.viewId = null; render(); }
+function goHome() { hush(); cancelQuestion(); S.phase = 'setup'; S.viewId = null; render(); }
 
 async function voiceWarning() {
   const msgs = [];
@@ -682,8 +700,9 @@ async function voiceWarning() {
   showBanner(msgs.join(' '));
 }
 
-// A small, dismissible notice. Once dismissed, the same message stays hidden for this tab.
-let dismissedBanner = '';
+// A small, dismissible notice. Once dismissed, the same message stays hidden on this device.
+const BANNER_KEY = 'sanghavani:v1:banner';
+let dismissedBanner = (() => { try { return localStorage.getItem(BANNER_KEY) || ''; } catch { return ''; } })();
 function showBanner(msg) {
   $('bannerText').textContent = msg;
   $('banner').hidden = !msg || msg === dismissedBanner;
@@ -699,7 +718,11 @@ $('verifyBtn').addEventListener('click', () => {
     ? `✗ ${bad.length} meeting${bad.length === 1 ? '' : 's'} changed after sealing: ${bad.map(x => x.date).join(', ')}`
     : `✓ All ${hist.length} meetings verified · ${entries} entries · no amount changed since it was confirmed`;
 });
-$('bannerClose').addEventListener('click', () => { dismissedBanner = $('bannerText').textContent; $('banner').hidden = true; });
+$('bannerClose').addEventListener('click', () => {
+  dismissedBanner = $('bannerText').textContent;
+  try { localStorage.setItem(BANNER_KEY, dismissedBanner); } catch { /* ignore */ }
+  $('banner').hidden = true;
+});
 
 // ---------- rendering ----------
 function flagText(group, f) {
@@ -760,6 +783,10 @@ function render() {
 
   const t = totals(S.meeting);
   const cash = cashBreakdown(S.meeting);
+  const here = present().length, done = present().filter(m => S.meeting.entries[m.id]).length;
+  $('progress').innerHTML = S.phase === 'attendance' ? `<span>Taking attendance</span>`
+    : `<span><b>${done}</b> of ${here} entries sealed</span><span>Cash expected <b>${formatINR(cash.expected)}</b></span>`
+      + (S.currentId && S.phase === 'entries' ? `<span>Now: <b>${esc(member(S.currentId)?.name || '')}</b></span>` : '');
   $('totalsBox').innerHTML = FIELDS.map(f => `<div><span>${fieldLabel('en', f)}</span><span>${formatINR(t[f])}</span></div>`).join('')
     + `<div><span>Digital payments</span><span>${formatINR(cash.digital)}</span></div><div class="grand"><span>Cash expected in box</span><span>${formatINR(cash.expected)}</span></div>`
     + (S.meeting.cashCounted !== null ? `<div><span>Cash counted</span><span>${formatINR(S.meeting.cashCounted)}</span></div>` : '');
@@ -848,9 +875,10 @@ function renderMic() {
   const mic = $('micBtn');
   if (!mic) return;
   const listening = !!S.listening;
+  const waiting = S.busy && !S.speaking;   // a read-back can be answered; working out a turn cannot
   const entry = S.pending?.kind === 'entry' ? S.pending : null;
-  $('yesBtn').disabled = S.busy || listening || !!(entry && (entry.restate || preview(member(entry.memberId), entry.fields).overpaid || (entry.fields.digital || 0) > paymentTotal(entry.fields)));
-  $('noBtn').disabled = S.busy || listening;
+  $('yesBtn').disabled = waiting || listening || !!(entry && (entry.restate || preview(member(entry.memberId), entry.fields).overpaid || (entry.fields.digital || 0) > paymentTotal(entry.fields)));
+  $('noBtn').disabled = waiting || listening;
   $('typeInput').disabled = S.busy;
   $('closeAnywayBtn').disabled = listening || S.busy;
   $('openingForm').querySelector('button').disabled = S.busy || listening;
@@ -861,8 +889,8 @@ function renderMic() {
   mic.classList.toggle('processing', processing);
   const who = inMeeting() && S.currentId ? member(S.currentId)?.name || '' : '';
   $('micLabel').textContent = processing ? 'Understanding…' : listening ? 'Listening…' : S.speaking ? 'Sanghavani is speaking' : canListen() ? 'Tap to speak' : 'Voice unavailable — type below';
-  $('micSub').textContent = processing ? 'checking the amounts' : listening ? 'tap again when done' : S.speaking ? 'please listen' : canListen() && who ? `${who}'s turn` : '';
-  mic.disabled = S.busy || !!S.listening?.finishing || (!canListen() && !listening);
+  $('micSub').textContent = processing ? 'checking the amounts' : listening ? 'tap again when done' : S.speaking ? (canListen() ? 'tap to answer now' : 'please listen') : canListen() && who ? `${who}'s turn` : '';
+  mic.disabled = waiting || !!S.listening?.finishing || (!canListen() && !listening);
   $('askMic').disabled = !canListen() && !asking;
 }
 
@@ -1154,7 +1182,7 @@ document.addEventListener('click', e => {
   if (t.dataset.member && ['entries','close'].includes(S.phase) && !S.busy) {
     const m = member(t.dataset.member);
     if (S.meeting.attendance[m.id] === 'present' && !(S.currentId === m.id && S.pending)) {
-      stopDemo(); stopSpeaking(); discardRecording();
+      stopDemo(); hush(); discardRecording();
       if (S.pending?.kind === 'entry') S.drafts.set(S.currentId, S.pending);
       S.phase = 'entries';
       S.currentId = m.id;
@@ -1167,11 +1195,10 @@ document.addEventListener('click', e => {
 });
 $('micBtn').addEventListener('click', () => {
   if (S.listening) { S.listening.finishing = true; S.listening.stop(); renderMic(); return; }
-  if (S.speaking) { stopSpeaking(); return; }
-  startListening();
+  answerNow(startListening);   // tapping during a read-back interrupts it and listens straight away
 });
-$('yesBtn').addEventListener('click', () => heard(lang() === 'ta' ? 'சரி' : lang() === 'hi' ? 'हाँ' : 'yes', undefined, 'Tapped ✓'));
-$('noBtn').addEventListener('click', () => heard(lang() === 'ta' ? 'இல்லை' : lang() === 'hi' ? 'नहीं' : 'no', undefined, 'Tapped ✗'));
+$('yesBtn').addEventListener('click', () => answerNow(() => heard(lang() === 'ta' ? 'சரி' : lang() === 'hi' ? 'हाँ' : 'yes', undefined, 'Tapped ✓')));
+$('noBtn').addEventListener('click', () => answerNow(() => heard(lang() === 'ta' ? 'இல்லை' : lang() === 'hi' ? 'नहीं' : 'no', undefined, 'Tapped ✗')));
 $('closeAnywayBtn').addEventListener('click', () => { if (S.phase === 'close' && !S.pending) reviewMeeting(); });
 $('typeForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -1222,7 +1249,7 @@ $('askForm').addEventListener('submit', e => {
   askFromView(v);
 });
 $('askMic').addEventListener('click', askByVoice);
-$('demoStopBtn').addEventListener('click', () => { stopDemo(); stopSpeaking(); notice('Demo stopped. Carry on by voice or typing.'); });
+$('demoStopBtn').addEventListener('click', () => { stopDemo(); hush(); notice('Demo stopped. Carry on by voice or typing.'); });
 $('exitBtn').addEventListener('click', leaveMeeting);
 $('newBtn').addEventListener('click', leaveMeeting);
 $('backBtn').addEventListener('click', goHome);

@@ -185,29 +185,38 @@ export function listen(engine, lang, opts) {
 
 // ---------- speaking ----------
 let current = null;
+// Stopping ends the line at once: a paused <audio> never fires "ended", so its wait is settled here.
+let settle = null, generation = 0;
 export function stopSpeaking() {
+  generation++;
   if (current) { current.pause(); current = null; }
+  settle?.(); settle = null;
   if (capabilities.chromeSpeak) speechSynthesis.cancel();
 }
 
 async function speakSarvam(text, lang, key) {
+  const token = generation;
   const { audio } = await api('/api/tts', {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...keyHeader(key) },
     body: JSON.stringify({ text, lang: SPEECH_LOCALE[lang] })
   });
+  if (token !== generation) return;   // stopped while the audio was being fetched
   const el = new Audio(`data:audio/wav;base64,${audio}`);
   current = el;
-  await new Promise(resolve => { el.onended = el.onerror = resolve; el.play().catch(resolve); });
-  current = null;
+  await new Promise(resolve => { settle = resolve; el.onended = el.onerror = resolve; el.play().catch(resolve); });
+  if (current === el) { current = null; settle = null; }
 }
 
 async function speakBrowser(text, lang, { rate = 0.95, pitch = 1 } = {}) {
+  const token = generation;
   const voice = await browserVoiceFor(lang);
   if (!voice) return false;
+  if (token !== generation) return true;   // stopped before it began
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice; u.lang = voice.lang; u.rate = rate; u.pitch = pitch;
   await new Promise(resolve => {
+    settle = resolve;
     u.onend = u.onerror = resolve;
     // Chrome sometimes never fires onend; do not hang the meeting on it.
     setTimeout(resolve, 2500 + text.length * 110);

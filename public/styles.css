@@ -340,3 +340,23 @@ dialog::backdrop { background: rgba(20, 10, 5, .45); }
 .how-h { margin: 14px 0 4px; font-size: .95rem; color: var(--ink); }
 .how-h:first-child { margin-top: 8px; }
 .how-list { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
+
+/* ---------- 1 Dec polish ---------- */
+
+/* disabled buttons read as "not now", not as faded colour */
+.btn:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); border-color: var(--line); box-shadow: none; }
+.btn.ok:not(:disabled), .btn.warn:not(:disabled) { box-shadow: var(--shadow); }
+.mic.speaking { cursor: pointer; }
+
+/* SEALED stamp sits over the status tag, not the balances */
+.stamp { top: 6px; right: 8px; padding: 0 8px; border-width: 2px; font-size: .8rem; transform: rotate(-8deg); }
+@keyframes stamp { 0% { opacity: 0; transform: rotate(-8deg) scale(2); } 100% { opacity: 1; transform: rotate(-8deg) scale(1); } }
+
+/* meeting progress: who is next, how many done, the cash the box should hold */
+.progress { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: -6px 0 14px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; font-size: .9rem; color: var(--muted); }
+.progress:empty { display: none; }
+.progress b { color: var(--ink); }
+@media (max-width: 820px) {
+  .top { position: static; }   /* on a phone the progress line stays in view instead of the header */
+  .progress { position: sticky; top: 0; z-index: 4; box-shadow: var(--shadow); }
+}

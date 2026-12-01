@@ -23,6 +23,7 @@ Sanghavani is a voice ledger for women's self-help group (SHG) meetings. India h
 All of this runs without a key:
 
 - **Ask the ledger by voice:** *"லட்சுமிக்கு எவ்வளவு கடன்?"*, *"गीता को कितना कर्ज़ मिल सकता है?"*, *"who has not repaid?"*, *"how was the last meeting?"*. During a meeting, a member can ask *"எனக்கு எவ்வளவு கடன்?"* ("how much do I owe?") and gets her own balance before giving her entry.
+- **No waiting for the read-back:** a member can tap ✓ / ✗ or the mic while Sanghavani is still speaking. The voice stops and her answer is taken at once.
 - **"Same as usual":** *வழக்கம் போல* / *हमेशा जैसा* proposes her last entry, with interest recalculated on today's loan. It is still read back for her to confirm.
 - **Checks before the read-back:**
   - savings five times her usual amount (*nooru* misheard as *aayiram*);
