@@ -152,7 +152,8 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
       const utterance = BULBUL_LANGS.has(language) ? b.text : await service.translate(b.text, SPEECH_LOCALE[language], 'en-IN');
       const out = await service.chat(
         `Interpret one self-help-group meeting utterance in ${LANG_NAME[language]}, English or a mix. Return JSON only. ` +
-        'intent is one of attendance, yes, no, entry, edit, usual, question, cash, clarify. ' +
+        'intent is one of attendance, yes, no, entry, edit, usual, question, cash, repeat, clarify. ' +
+        'Use repeat when the speaker asks to hear the last prompt again or did not hear or understand it ("say it again", "repeat", "once more") and gives no amount. ' +
         'memberId is the exact roster ID of the person explicitly named, otherwise null. Use both scripts. If a named person is unclear, choose clarify; never substitute the current speaker. ' +
         'For attendance return marks as an object of roster IDs to present or absent. Leave unknown people unmarked. In individual roll call an affirmative/negative answer is yes/no. ' +
         'For entry/edit return fields with only explicitly paid amounts, integer rupees, in savings, repayment, interest or fine. Only repayments actually made count. ' +
@@ -174,7 +175,7 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
       const unclear = () => send(res, 200, { intent: 'clarify', fields: {}, marks: {}, memberId: null });
       const validAmount = v => Number.isSafeInteger(v) && v >= 0 && v <= 1000000;
       const ids = new Set(b.roster.map(m => m.id));
-      if (!j || !['attendance','yes','no','entry','edit','usual','question','cash','clarify'].includes(j.intent)
+      if (!j || !['attendance','yes','no','entry','edit','usual','question','cash','repeat','clarify'].includes(j.intent)
           || (j.memberId != null && !ids.has(j.memberId))) return unclear();
       const fields = Object.entries(j.fields || {}).filter(([,v]) => v != null);
       const marks = Object.entries(j.marks || {});
@@ -183,7 +184,7 @@ export function createApp({ key = '', localModelUrl = '', allowKeyFromUi = true,
             j.received - j.change + (j.fields?.digital || 0) !== fields.reduce((sum,[k,v]) => sum + (k === 'digital' ? 0 : v), 0))) ||
           marks.some(([id,v]) => !ids.has(id) || !['present','absent'].includes(v)) ||
           (j.intent === 'cash' && !validAmount(j.cashCount)) ||
-          (['yes','no'].includes(j.intent) && (fields.length || marks.length))) return unclear();
+          (['yes','no','repeat'].includes(j.intent) && (fields.length || marks.length))) return unclear();
       return send(res, 200, {intent:j.intent, memberId:j.memberId ?? null, fields:Object.fromEntries(fields), marks:Object.fromEntries(marks),
         replace:j.replace === true, cashCount:j.intent === 'cash' ? j.cashCount : null});
     }

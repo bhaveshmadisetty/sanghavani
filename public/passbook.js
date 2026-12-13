@@ -4,6 +4,7 @@
 import { preview } from './ledger.js';
 import { dueTotal } from './insights.js';
 import { formatINR } from './parser.js';
+import { PASSBOOK } from './lines-south.js';
 
 const RS = { ta: 'ரூபாய்', hi: 'रुपये', en: 'rupees' };
 const P = {
@@ -32,6 +33,7 @@ const P = {
     seal: z => `Meeting seal ${z}.`
   }
 };
+Object.assign(P, PASSBOOK);
 
 function build(L, member, group, meeting, name, seal) {
   const t = P[L];

@@ -119,6 +119,9 @@ const ABSENT_ENTRY = ['absent', 'varala', 'varalai', 'varalla', 'varavillai', '�
   'gairhazir', 'गैरहाज़िर', 'गैरहाजिर', 'अनुपस्थित', 'chutti', 'छुट्टी'];
 const CAME = ['came', 'come', 'aayi', 'aai', 'आई', 'आयी', 'आए'];
 const NOT = ['not', 'nahi', 'nahin', 'नहीं', 'नही', 'didnt'];
+// "loan nothing" / "लोन कुछ नहीं" / "లోన్ ఏం లేదు": that column is zero, and the "no" is not a rejection.
+const NOTHING = ['nothing', 'nil', 'none'];
+const FILLER = ['kuch', 'कुछ', 'onnum', 'ஒன்னும்', 'ஒன்றும்', 'ఏం', 'ఏమీ', 'ఏమి', 'em', 'emi', 'ಏನೂ', 'ഒന്നും'];
 // Two-word phrases folded into one keyword: "paid back" -> repay, "last time" / "pichli baar" -> same.
 const LAST = ['last', 'pichli', 'pichhli', 'pichle', 'पिछली', 'पिछले', 'pona', 'போன'];
 const TIME = ['time', 'baar', 'bar', 'बार', 'thadava', 'thadavai', 'தடவை', 'தடவ', 'vaaram', 'வாரம்', 'maadhiri', 'mathiri', 'மாதிரி'];
@@ -381,6 +384,7 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
   const loose = [];
   const unparsed = [];
   let memberId = null, field = null, fieldFilledAfterKeyword = false, pending = null, confirm = null, usual = false;
+  let confirmBeforeNo = null;
 
   for (let i = 0; i < tokens.length;) {
     const t = tokens[i];
@@ -392,6 +396,20 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
     }
     const f = fieldOf(t);
     if (f) {
+      // "no loan", "loan nothing", "loan illa", "లోన్ ఏం లేదు": zero for that column; a number said
+      // before it stays free for the next column instead of becoming this one's amount.
+      let k = i + 1;
+      while (k < tokens.length && (fieldOf(tokens[k]) === f || matchesWord(tokens[k], FILLER))) k++;
+      const after = tokens[k];
+      const numAfter = after ? readNumber(tokens, k, lang) : null;
+      const zeroAfter = after && (matchesWord(after, NOTHING) || matchesWord(after, NO) || matchesWord(after, NOT) || numAfter?.value === 0);
+      const zeroBefore = i > 0 && tokens[i - 1] === 'no' && !numAfter;   // "no, loan 50" is a correction
+      if ((zeroAfter || zeroBefore) && !(f in fields)) {
+        fields[f] = 0;
+        if (zeroBefore) confirm = confirmBeforeNo;
+        field = null; fieldFilledAfterKeyword = false;
+        i = numAfter?.value === 0 ? numAfter.end : zeroAfter ? k + 1 : k; continue;
+      }
       if (f === field && !fieldFilledAfterKeyword) { i++; continue; }   // "loan repayment", "kadan thavanai"
       field = f; fieldFilledAfterKeyword = false;
       if (pending !== null && !(f in fields)) { fields[f] = pending; pending = null; fieldFilledAfterKeyword = true; }
@@ -400,17 +418,20 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
     if (!memberId) { const m = findMember(t, members); if (m) { memberId = m.id; i++; continue; } }
     if (matchesWord(t, USUAL)) { usual = true; i++; continue; }
     if (matchesWord(t, YES)) { confirm = confirm || 'yes'; i++; continue; }
-    if (matchesWord(t, NO)) { confirm = 'no'; i++; continue; }
+    if (matchesWord(t, NO)) { confirmBeforeNo = confirm; confirm = 'no'; i++; continue; }
     unparsed.push(t); i++;
   }
   if (pending !== null) loose.push(pending);
 
   // Amounts with no keyword at all follow the register's column order; the read-back must confirm them.
+  // Columns already said to be zero ("100, no loan") are skipped.
   let assumed = false;
-  if (loose.length && Object.keys(fields).length === 0) {
-    loose.slice(0, FIELDS.length).forEach((v, k) => { fields[FIELDS[k]] = v; });
-    assumed = true;
-    loose.splice(0, FIELDS.length);
+  if (loose.length && Object.values(fields).every(v => v === 0)) {
+    const open = FIELDS.filter(f => !(f in fields));
+    const n = Math.min(loose.length, open.length);
+    loose.slice(0, n).forEach((v, k) => { fields[open[k]] = v; });
+    assumed = n > 0;
+    loose.splice(0, n);
   }
   if (request) {
     delete fields.repayment;
@@ -462,7 +483,8 @@ export function needsPaymentClarification(text) {
 // "What did you ask?" / "say it again": the speaker wants the last prompt repeated, not a clarification.
 export function asksRepeat(text) {
   const words = tokenize(text).join(' ');
-  return /क्या (?:पूछा|बोला|बोले|कहा|कहे|चीज़|चीज)|फिर से (?:बोल|पूछ|कह|बता)|दोबारा|समझ नहीं|सुनाई नहीं|\b(?:what did you (?:say|ask)|repeat|say (?:that |it )?again|pardon|come again|didn ?t (?:hear|understand)|kya (?:poocha|pucha|bola|kaha)|phir se|dobara|enna (?:sonneenga|ketteenga|sonninga|kettinga)|marupadi|puriyala)\b|என்ன (?:கேட்ட|சொன்ன)|மறுபடி|திரும்ப(?:ச்)? சொல்|புரியல|புரியவில்லை|கேட்கல/i.test(words);
+  // Every meeting language: "repeat" as a loanword in each script, then native "again / once more / didn't hear".
+  return /रिपीट|ரிப்பீட்|রিপিট|રિપીટ|ਰਿਪੀਟ|ରିପିଟ|ریپیٹ|আবার বলুন|আবার বলো|আকৌ কওক|আকৌ কোৱা|पुन्हा सांगा|पुन्हा बोला|परत सांगा|ફરીથી|ફરી બોલો|ਦੁਬਾਰਾ|ਫਿਰ ਤੋਂ|ପୁଣି ଥରେ|ପୁଣିଥରେ|ପୁଣି କୁହ|دوبارہ|پھر سے|سمجھ نہیں|फेरि भन्नुहोस्|फेरि भन|फेर कहू|फेर सँ|परत सांग|ꯑꯃꯨꯛ ꯍꯟꯅ|ᱟᱨᱦᱚᱸ|ఇంకోసారి|ఇంకొకసారి|ఇంకో సారి|ఇంకొక సారి|మళ్ళీ|మళ్లీ|రిపీట్|అర్థం కాలేదు|అర్ధం కాలేదు|వినపడలేదు|వినబడలేదు|వినిపించలేదు|ఏమన్నారు|ఏం అడిగారు|ಮತ್ತೊಮ್ಮೆ|ಇನ್ನೊಮ್ಮೆ|ಇನ್ನೊಂದ್ಸಲ|ರಿಪೀಟ್|ಅರ್ಥ ಆಗಲಿಲ್ಲ|ಕೇಳಿಸಲಿಲ್ಲ|വീണ്ടും|ഒന്നുകൂടി|ഒന്നൂടെ|റിപ്പീറ്റ്|മനസ്സിലായില്ല|കേട്ടില്ല|\b(?:inkosari|inkokasari|malli cheppandi|artham kaledu|innomme|mattomme|veendum|onnukoodi)\b|क्या (?:पूछा|बोला|बोले|कहा|कहे|चीज़|चीज)|फिर से (?:बोल|पूछ|कह|बता)|दोबारा|समझ नहीं|सुनाई नहीं|\b(?:what did you (?:say|ask)|repeat|say (?:that |it )?again|pardon|come again|didn ?t (?:hear|understand)|kya (?:poocha|pucha|bola|kaha)|phir se|dobara|enna (?:sonneenga|ketteenga|sonninga|kettinga)|marupadi|puriyala)\b|என்ன (?:கேட்ட|சொன்ன)|மறுபடி|திரும்ப(?:ச்)? சொல்|புரியல|புரியவில்லை|கேட்கல/i.test(words);
 }
 
 export function asksExpectedCash(text) {

@@ -6,6 +6,7 @@
 // Pure ES module, shared by the browser and the Node tests. No network, no keys.
 import { tokenize, readNumber } from './parser.js';
 import { rulesOf, loanLimit } from './insights.js';
+import { DEBT, DEBT_KIND } from './lines-south.js';
 
 const has = (t, list) => list.some(w => t === w || (/[^\x00-\x7f]/.test(w) && w.length >= 3 && t.startsWith(w)));
 
@@ -26,10 +27,28 @@ const PERIOD = {
   day: ['day', 'days', 'daily', 'dinam', 'thinamum', 'தினம்', 'தினமும்', 'நாள்', 'roz', 'rozana', 'रोज़', 'रोज', 'दिन', 'रोजाना']
 };
 const PER_YEAR = { week: 52, month: 12, day: 365 };
-const YEARS = ['year', 'years', 'varusham', 'varudam', 'வருஷம்', 'வருடம்', 'saal', 'sal', 'varsh', 'साल', 'वर्ष'];
-const INTEREST = ['interest', 'vatti', 'vaddi', 'வட்டி', 'byaj', 'byaaj', 'ब्याज', 'sood', 'सूद'];
-const PER_HUNDRED = ['percent', 'sekda', 'saikda', 'sainkda', 'सैकड़ा', 'सैकडा', 'सेकड़ा', 'pratishat', 'प्रतिशत', 'nooruku', 'நூறுக்கு', 'சதவீதம்'];
-const INCOME = ['income', 'earn', 'earning', 'earnings', 'kamai', 'kamaai', 'aamdani', 'कमाई', 'आमदनी', 'आय', 'varumanam', 'sambalam', 'வருமானம்', 'சம்பளம்'];
+const YEARS = ['year', 'years', 'varusham', 'varudam', 'வருஷம்', 'வருடம்', 'saal', 'sal', 'varsh', 'साल', 'वर्ष',
+  'ವರ್ಷ', 'ವರುಷ', 'varsha', 'సంవత్సరం', 'సంవత్సరాలు', 'ఏడాది', 'samvatsaram', 'വർഷം', 'കൊല്ലം', 'varsham'];
+const INTEREST = ['interest', 'vatti', 'vaddi', 'வட்டி', 'byaj', 'byaaj', 'ब्याज', 'sood', 'सूद', 'ಬಡ್ಡಿ', 'baddi', 'వడ్డీ', 'പലിശ', 'palisha'];
+const PER_HUNDRED = ['percent', 'sekda', 'saikda', 'sainkda', 'सैकड़ा', 'सैकडा', 'सेकड़ा', 'pratishat', 'प्रतिशत', 'nooruku', 'நூறுக்கு', 'சதவீதம்',
+  'ಶೇಕಡಾ', 'ಶೇಕಡ', 'ನೂರಕ್ಕೆ', 'శాతం', 'వందకు', 'ശതമാനം', 'നൂറിന്'];
+const INCOME = ['income', 'earn', 'earning', 'earnings', 'kamai', 'kamaai', 'aamdani', 'कमाई', 'आमदनी', 'आय', 'varumanam', 'sambalam', 'வருமானம்', 'சம்பளம்',
+  'ಆದಾಯ', 'ಸಂಪಾದನೆ', 'ಸಂಬಳ', 'ఆదాయం', 'సంపాదన', 'జీతం', 'വരുമാനം', 'ശമ്പളം'];
+// Kannada, Telugu, Malayalam lender and period words, merged into LENDERS and PERIOD below.
+const SOUTH_LENDERS = {
+  mfi: ['ಸ್ಪಂದನ', 'ಬಂಧನ್', 'ಉಜ್ಜೀವನ್', 'ಫೈನಾನ್ಸ್', 'ಮೈಕ್ರೋಫೈನಾನ್ಸ್', 'స్పందన', 'బంధన్', 'ఉజ్జీవన్', 'ఫైనాన్స్', 'మైక్రోఫైనాన్స్', 'ബന്ധൻ', 'ബന്ധന', 'ഉജ്ജീവൻ', 'ഉജ്ജീവന', 'സ്പന്ദന', 'ഫിനാൻസ്', 'മൈക്രോഫിനാൻസ്', 'മുത്തൂറ്റ്'],
+  moneylender: ['ಬಡ್ಡಿ ವ್ಯಾಪಾರಿ', 'ಲೇವಾದೇವಿ', 'ಸಾಹುಕಾರ', 'ವ್ಯಾಪಾರಿ', 'వడ్డీ వ్యాపారి', 'వ్యాపారి', 'సాహుకారు', 'പലിശക്കാരൻ', 'പലിശക്കാരന്', 'ബ്ലേഡ്', 'blade'],
+  bank: ['ಬ್ಯಾಂಕ್', 'ಬ್ಯಾಂಕಿನಲ್ಲಿ', 'బ్యాంక్', 'బ్యాంకు', 'ബാങ്ക്', 'ബാങ്കിൽ'],
+  gold: ['ಚಿನ್ನ', 'ಬಂಗಾರ', 'బంగారం', 'బంగారు', 'സ്വർണ്ണം', 'സ്വർണ്ണ'],
+  informal: ['ಸಂಬಂಧಿ', 'ನೆರೆಹೊರೆ', 'బంధువు', 'బంధువులు', 'ബന്ധു', 'അയൽക്കാരൻ']
+};
+const SOUTH_PERIOD = {
+  week: ['ವಾರ', 'ವಾರಕ್ಕೆ', 'ವಾರದ', 'వారం', 'వారానికి', 'ആഴ്ച', 'ആഴ്ചയിൽ'],
+  month: ['ತಿಂಗಳು', 'ತಿಂಗಳಿಗೆ', 'ತಿಂಗಳ', 'నెల', 'నెలకు', 'నెలలు', 'മാസം', 'മാസത്തിൽ'],
+  day: ['ದಿನ', 'ದಿನಕ್ಕೆ', 'ರೋಜು', 'రోజు', 'రోజుకు', 'ദിവസം', 'ദിവസവും']
+};
+for (const k of Object.keys(SOUTH_LENDERS)) LENDERS[k].push(...SOUTH_LENDERS[k]);
+for (const k of Object.keys(SOUTH_PERIOD)) PERIOD[k].push(...SOUTH_PERIOD[k]);
 
 const periodOf = t => Object.keys(PERIOD).find(p => has(t, PERIOD[p]));
 const lenderOf = t => Object.keys(LENDERS).find(k => has(t, LENDERS[k]));
@@ -57,6 +76,9 @@ export function parseOutsideLoans(text, lang = 'ta') {
       // "Asirvad finance": a second lender word right after the first names the same lender.
       if (seg && seg.kind && seg.tokens.length === 0) continue;
       if (seg && !seg.kind) { seg.lender = t; seg.kind = kind; continue; }
+      // "ಬಡ್ಡಿ ವ್ಯಾಪಾರಿ", "వడ్డీ వ్యాపారి" (interest trader = moneylender): the interest word is part of
+      // this lender's name, not the previous loan's interest.
+      if (seg?.tokens.length && has(seg.tokens.at(-1), INTEREST)) seg.tokens.pop();
       seg = fresh(t, kind); segments.push(seg); continue;
     }
     if (!seg) { seg = fresh(); segments.push(seg); }
@@ -179,6 +201,7 @@ const KIND = {
   hi: { mfi: 'माइक्रोफाइनेंस', moneylender: 'साहूकार', bank: 'बैंक', gold: 'गहना कर्ज़', informal: 'रिश्तेदार', other: 'कर्ज़' },
   ta: { mfi: 'மைக்ரோஃபைனான்ஸ்', moneylender: 'வட்டிக்காரர்', bank: 'வங்கி', gold: 'நகைக் கடன்', informal: 'சொந்தம்', other: 'கடன்' }
 };
+Object.assign(KIND, DEBT_KIND);
 export const kindLabel = (kind, lang = 'en') => (KIND[lang] || KIND.en)[kind] || kind;
 
 const SAY = {
@@ -207,6 +230,7 @@ const SAY = {
     green: () => 'உங்கள் வெளிக் கடன்கள் சமாளிக்கக்கூடியவை.'
   }
 };
+Object.assign(SAY, DEBT);
 
 /** A short summary to read to her only, in her language, when she asks to hear it. */
 export function debtSummary(check, lang = 'en') {

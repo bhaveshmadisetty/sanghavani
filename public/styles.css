@@ -37,7 +37,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.5 system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Tamil", "Noto Sans Devanagari", Roboto, sans-serif;
+  font: 16px/1.5 system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Devanagari", Roboto, sans-serif;
 }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

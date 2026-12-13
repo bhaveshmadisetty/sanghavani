@@ -4,6 +4,7 @@
 // Pure ES module, shared by the browser and the Node tests. No network, no keys.
 import { verifyChain, expectedCount, finalSeal, shortSeal } from './ledger.js';
 import { rulesOf } from './insights.js';
+import { BANK, CHECK_LABEL as SOUTH_CHECKS } from './lines-south.js';
 
 const DAY = 864e5;
 const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
@@ -97,10 +98,12 @@ const SAY = {
   hi: (f, miss) => `बैंक फ़ाइल: ${f.checks.length} में से ${f.greens} जाँच ठीक हैं। पहला बैंक कर्ज़ लगभग ${f.estimate} ${RS.hi}।${miss ? ` सुधारना है: ${miss}।` : ' समूह आवेदन के लिए तैयार लगता है।'}`,
   ta: (f, miss) => `வங்கிக் கோப்பு: ${f.checks.length}-ல் ${f.greens} சரி. முதல் வங்கிக் கடன் சுமார் ${f.estimate} ${RS.ta}.${miss ? ` மேம்படுத்த வேண்டியது: ${miss}.` : ' குழு விண்ணப்பிக்கத் தயார்.'}`
 };
+Object.assign(SAY, BANK);
 const LABEL = {
   hi: { meetings: 'नियमित बैठक', attendance: 'हाज़िरी', savings: 'नियमित बचत', lending: 'आंतरिक कर्ज़', repayment: 'समय पर वापसी', books: 'सही हिसाब', age: 'छह महीने का रिकॉर्ड' },
   ta: { meetings: 'தவறாத கூட்டம்', attendance: 'வருகை', savings: 'தவறாத சேமிப்பு', lending: 'உள் கடன்', repayment: 'சரியான தவணை', books: 'சரியான கணக்கு', age: 'ஆறு மாதப் பதிவு' }
 };
+Object.assign(LABEL, SOUTH_CHECKS);
 
 /** One sentence to read aloud: how many checks are green, the estimate, and what to fix. */
 export function bankFileSummary(f, lang = 'en') {

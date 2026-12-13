@@ -32,6 +32,21 @@ export const SEED_GROUPS = [
       { id: 'u4', name: 'Pooja', native: 'पूजा', aliases: ['Puja', 'पूजा'], savings: 900, loan: 2000 },
       { id: 'u5', name: 'Shabana', native: 'शबाना', aliases: ['Sabana', 'शबाना'], savings: 1300, loan: 0 }
     ]
+  },
+  {
+    id: 'kaveri',
+    name: 'Kaveri Mahila Swasahaya Sangha',
+    nativeName: 'ಕಾವೇರಿ ಮಹಿಳಾ ಸ್ವಸಹಾಯ ಸಂಘ',
+    place: 'Mandya, Karnataka (demo)',
+    lang: 'kn',
+    rules: { fixedSavings: 100, interestRate: 1, loanRatio: 2 },
+    members: [
+      { id: 'k1', name: 'Lakshmamma', native: 'ಲಕ್ಷ್ಮಮ್ಮ', aliases: ['Lakshmama', 'Laxmamma', 'ಲಕ್ಷ್ಮಮ್ಮ', 'ಲಕ್ಷ್ಮಮ'], savings: 2200, loan: 4000 },
+      { id: 'k2', name: 'Gowramma', native: 'ಗೌರಮ್ಮ', aliases: ['Gauramma', 'Gowrama', 'ಗೌರಮ್ಮ'], savings: 1900, loan: 0 },
+      { id: 'k3', name: 'Shobha', native: 'ಶೋಭಾ', aliases: ['Sobha', 'Shoba', 'ಶೋಭಾ', 'ಶೋಭ'], savings: 2600, loan: 6000 },
+      { id: 'k4', name: 'Nagarathna', native: 'ನಾಗರತ್ನ', aliases: ['Nagaratna', 'ನಾಗರತ್ನ', 'ನಾಗರತ್ನಾ'], savings: 1500, loan: 2000 },
+      { id: 'k5', name: 'Yashoda', native: 'ಯಶೋದಾ', aliases: ['Yashodha', 'Yasoda', 'ಯಶೋದಾ', 'ಯಶೋದ'], savings: 2100, loan: 0 }
+    ]
   }
 ];
 
@@ -75,6 +90,22 @@ export const DEMO_SCRIPTS = {
     { who: 'Leader', text: 'மீண்டும் எண்ணினேன், பெட்டியில் 2600 ரூபாய்' },
     { who: 'Leader', text: 'சரி' }
   ],
+  kaveri: [
+    { who: 'Leader', text: 'ಎಲ್ಲರೂ ಬಂದಿದ್ದಾರೆ, ಯಶೋದಾ ಬಿಟ್ಟು' },
+    { who: 'Leader', text: 'ಹೌದು' },
+    { who: 'Lakshmamma', text: 'ಲಕ್ಷ್ಮಮ್ಮ ಉಳಿತಾಯ ನೂರು, ಸಾಲ ಐನೂರು, ಬಡ್ಡಿ ನಲವತ್ತು' },
+    { who: 'Lakshmamma', text: 'ಹೌದು' },
+    { who: 'Gowramma', text: 'ಗೌರಮ್ಮ, ಎಂದಿನಂತೆ' },
+    { who: 'Gowramma', text: 'ಹೌದು' },
+    { who: 'Shobha', text: 'ನನ್ನ ಸಾಲ ಎಷ್ಟು ಬಾಕಿ ಇದೆ?' },
+    { who: 'Shobha', text: 'ಶೋಭಾ ಉಳಿತಾಯ ನೂರು, ಕಂತು ಸಾವಿರ, ಬಡ್ಡಿ ಅರವತ್ತು' },
+    { who: 'Shobha', text: 'ಹೌದು' },
+    { who: 'Nagarathna', text: 'ನಾಗರತ್ನ ಉಳಿತಾಯ ಇನ್ನೂರು, ಕಂತು ಐದು ಸಾವಿರ' },
+    { who: 'Nagarathna', text: 'ಇಲ್ಲ, ಉಳಿತಾಯ ನೂರು, ಕಂತು ಐನೂರು, ಬಡ್ಡಿ ಇಪ್ಪತ್ತು' },
+    { who: 'Nagarathna', text: 'ಹೌದು' },
+    { who: 'Leader', text: 'ಡಬ್ಬದಲ್ಲಿ ಎರಡು ಸಾವಿರದ ಐನೂರ ಇಪ್ಪತ್ತು ರೂಪಾಯಿ' },
+    { who: 'Leader', text: 'ಹೌದು' }
+  ],
   ujala: [
     { who: 'Leader', text: 'सब आ गई, शबाना नहीं आई' },
     { who: 'Leader', text: 'हाँ' },
@@ -106,6 +137,12 @@ const PAST = {
       t4: { savings: 100, repayment: 500, interest: 35 }, t5: { savings: 100 } } },
     { absent: ['t2'], entries: { t1: { savings: 100, repayment: 500, interest: 50 }, t3: { savings: 100, interest: 80 },
       t4: { savings: 100, repayment: 500, interest: 30 }, t5: { savings: 50 } } }
+  ],
+  kaveri: [
+    { absent: [], entries: { k1: { savings: 100, repayment: 500, interest: 45 }, k2: { savings: 100 },
+      k3: { savings: 100, repayment: 1000, interest: 70 }, k4: { savings: 100, repayment: 500, interest: 25 }, k5: { savings: 100 } } },
+    { absent: ['k5'], entries: { k1: { savings: 100, repayment: 500, interest: 40 }, k2: { savings: 100 },
+      k3: { savings: 100, repayment: 1000, interest: 60 }, k4: { savings: 100, interest: 20 } } }
   ],
   ujala: [
     { absent: [], entries: { u1: { savings: 100, repayment: 500, interest: 45 }, u2: { savings: 100 },

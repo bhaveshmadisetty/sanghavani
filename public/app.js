@@ -9,7 +9,7 @@ import { SEED_GROUPS, DEMO_SCRIPTS, seedHistory, showcaseGroup, showcaseScript }
 import { rulesOf, dueTotal, loanLimit, meetingsOf, usualEntry, entryChecks, memberFlags, groupFlags, groupHealth, DEFAULT_RULES } from './insights.js';
 import { answerQuestion, dontKnow, isQuestion, ledgerContext, CHECK_LABEL } from './assistant.js';
 import { toTanglish, hasTamil } from './translit.js';
-import { LANG_NAME, SPEECH_LOCALE, BULBUL_LANGS } from './languages.js';
+import { LANG_NAME, SPEECH_LOCALE, BULBUL_LANGS, NATIVE_LANGS } from './languages.js';
 import { startDemoAudio, stopDemoAudio, speakDemoLine } from './demo-audio/player.js';
 import { initPageLanguage } from './ui-text.js';
 import { passbookLine, passbookText } from './passbook.js';
@@ -44,10 +44,22 @@ let promptVersion = 0;
 const STORE = 'sanghavani:v2';
 const SETTINGS_KEY = 'sanghavani:v1:settings';
 const TAB_KEY = 'sanghavani:v1:key';
-const freshStore = () => ({ groups: structuredClone(SEED_GROUPS), history: seedHistory() });
+const freshStore = () => ({ groups: structuredClone(SEED_GROUPS), history: seedHistory(), seeded: SEED_GROUPS.map(g => g.id) });
 function loadStore() {
-  try { const s = JSON.parse(localStorage.getItem(STORE)); if (Array.isArray(s?.groups) && Array.isArray(s.history)) return s; } catch { /* private mode */ }
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (Array.isArray(s?.groups) && Array.isArray(s.history)) return addNewSeeds(s); } catch { /* private mode */ }
   return freshStore();
+}
+// Demo groups added after a browser first saved its books (the Kannada group) are added once;
+// a group the user deleted later is not brought back.
+function addNewSeeds(s) {
+  s.seeded ||= s.groups.map(g => g.id);
+  const fresh = SEED_GROUPS.filter(g => !s.seeded.includes(g.id) && !s.groups.some(x => x.id === g.id));
+  if (!fresh.length) return s;
+  const ids = new Set(fresh.map(g => g.id));
+  s.groups.push(...structuredClone(fresh));
+  s.history.push(...seedHistory().filter(h => ids.has(h.groupId)));
+  s.seeded.push(...ids);
+  return s;
 }
 function saveStore() { try { localStorage.setItem(STORE, JSON.stringify(store)); return true; } catch { return false; } }
 function loadSettings() {
@@ -259,6 +271,7 @@ async function heard(text, alternatives = [text], who) {
         meaning = { intent: 'clarify', marks: {}, fields: {} };
       }
       if (S.meeting !== meeting || S.phase !== phase) return;
+      if (meaning?.intent === 'repeat' && S.lastPrompt) return await ask(S.lastPrompt);
       // An empty "clarify" means the AI could not read the turn: let the tested rule parser try it.
       if (meaning?.intent === 'clarify' && !Object.keys(meaning.fields || {}).length && !Object.keys(meaning.marks || {}).length) {
         meaning = null; shown = true;
@@ -407,14 +420,22 @@ async function onEntry(text, meaning) {
 
   if (previous && !S.pending && r.confirm === 'no' && !hasFields) return nextMember();
   if (S.pending?.kind === 'entry') {
-    if (r.confirm === 'yes' && !hasFields) return confirmEntry();
+    // After "the repayment exceeds her balance" there is nothing to accept: the prompt asked for amounts.
+    const overpaid = preview(m, S.pending.fields).overpaid;
+    if (r.confirm === 'yes' && !hasFields && !overpaid) return confirmEntry();
     if (hasFields) {
       // "illa, semippu 100" corrects only what was said; a fresh full sentence replaces the entry.
-      const merged = (r.confirm === 'no' || edit || previous) && !meaning?.replace ? { ...S.pending.fields, ...fields } : fields;
+      // A repayment the balance rejected is dropped unless she says it again.
+      const { repayment: _rejected, ...kept } = S.pending.fields;
+      const base = overpaid ? kept : S.pending.fields;
+      const merged = (r.confirm === 'no' || edit || previous || overpaid) && !meaning?.replace ? { ...base, ...fields } : fields;
       S.pending = { ...S.pending, restate:false, fields: merged, assumed: r.confirm === 'no' ? S.pending.assumed && r.assumed : r.assumed, notes: [] };
       return ask(entryBack());
     }
     if (r.confirm === 'no') { S.pending = null; return previous ? nextMember() : ask(line(lang(), 'sayAgain')); }
+    // Only a read-back is a yes/no question; after an amount request, ask for the amounts again.
+    if (S.pending.restate) return clarifyPayment();
+    if (overpaid) return ask(entryBack());
     return ask(line(lang(), 'yesOrNo'));
   }
 
@@ -549,10 +570,10 @@ async function answer(question, { self = null, log } = {}) {
   const group = inMeeting() ? S.group : groupById(S.viewId);
   const meetings = inMeeting() ? S.meetings : meetingsOf(store.history, group.id);
   const previous = lastAnswer?.groupId === group.id ? lastAnswer : null;
-  // The rules read and write Hindi, Tamil and English. Any other meeting language is bridged through
+  // The rules read and write Hindi, Tamil, English, Kannada, Telugu and Malayalam. Any other language is bridged through
   // English with Sarvam: the question is translated in, the rule's answer is translated back out.
   // Without a key the rules still try (names and digits work in any script) and answer in English.
-  const native = ['ta', 'hi', 'en'].includes(group.lang);
+  const native = NATIVE_LANGS.includes(group.lang);
   let asked = question;
   if (!native && sarvamReady() && /[^\x00-\x7f]/.test(question)) {
     try { asked = (await aiRequest('/api/translate', { text: question, source: SPEECH_LOCALE[group.lang], target: 'en-IN' }, tabKey())).text || question; }
@@ -728,7 +749,7 @@ function goHome() { hush(); cancelQuestion(); S.phase = 'setup'; S.viewId = null
 
 async function voiceWarning() {
   const msgs = [];
-  if (!['ta','hi','en'].includes(lang()) && !sarvamReady()) msgs.push(`Add a Sarvam key in Voice settings to interpret ${LANG_NAME[lang()]} turns and translate meeting prompts. English input is available now.`);
+  if (!NATIVE_LANGS.includes(lang()) && !sarvamReady()) msgs.push(`Add a Sarvam key in Voice settings to interpret ${LANG_NAME[lang()]} turns and translate meeting prompts. English input is available now.`);
   if (sarvamReady() && !BULBUL_LANGS.has(lang()) && !(await browserVoiceFor(lang()))) msgs.push(`Read-backs appear as ${LANG_NAME[lang()]} text on this device.`);
   if (!capabilities.chromeListen && !sarvamReady()) msgs.push('This browser has no built-in speech recognition. Use Chrome or Edge for voice, or type below.');
   if (!(await browserVoiceFor(lang())) && !sarvamReady()) {
@@ -847,7 +868,13 @@ function renderTurn() {
       entries: '“சேமிப்பு நூறு, கடன் ஐநூறு”, “வழக்கம் போல” (same as usual) or “எனக்கு எவ்வளவு கடன்?” (ask)', close: '“பெட்டியில் 2540 ரூபாய்” (2540 in the box)' },
     hi: { attendance: '“सब आ गई, शबाना नहीं आई” (all came, Shabana did not)',
       entries: '“बचत सौ, किस्त पांच सौ”, “हमेशा जैसा” (same as usual) or “मेरा कितना कर्ज़ है?” (ask)', close: '“डिब्बे में 2970 रुपये” (2970 in the box)' },
-    en: { attendance: '“Everyone is present, only Meena is absent”', entries: '“Savings 100, loan 500”, “same as usual”, or “how much loan do I have?”', close: '“2540 in the box”' }
+    en: { attendance: '“Everyone is present, only Meena is absent”', entries: '“Savings 100, loan 500”, “same as usual”, or “how much loan do I have?”', close: '“2540 in the box”' },
+    kn: { attendance: '“ಎಲ್ಲರೂ ಬಂದಿದ್ದಾರೆ, ಯಶೋದಾ ಬಿಟ್ಟು” (everyone came except Yashoda)',
+      entries: '“ಉಳಿತಾಯ ನೂರು, ಸಾಲ ಐನೂರು”, “ಎಂದಿನಂತೆ” (same as usual) or “ನನ್ನ ಸಾಲ ಎಷ್ಟು?” (ask)', close: '“ಡಬ್ಬದಲ್ಲಿ 2520 ರೂಪಾಯಿ” (2520 in the box)' },
+    te: { attendance: '“అందరూ వచ్చారు, పద్మ తప్ప” (everyone came except Padma)',
+      entries: '“పొదుపు వంద, అప్పు ఐదొందలు”, “ఎప్పటిలాగే” (same as usual) or “నా అప్పు ఎంత?” (ask)', close: '“పెట్టెలో 2540 రూపాయలు” (2540 in the box)' },
+    ml: { attendance: '“എല്ലാവരും വന്നു, ബിന്ദു ഒഴികെ” (everyone came except Bindu)',
+      entries: '“സമ്പാദ്യം നൂറ്, വായ്പ അഞ്ഞൂറ്”, “പതിവുപോലെ” (same as usual) or “എന്റെ വായ്പ എത്ര?” (ask)', close: '“പെട്ടിയിൽ 2540 രൂപ” (2540 in the box)' }
   }[L] || {};
   let prompt = '', hint = examples[S.phase] || '';
   if (S.phase === 'attendance') prompt = S.pending ? 'Is the attendance right?' : 'Attendance: who is present?';
@@ -1143,7 +1170,10 @@ function openBankFile() {
 const DEBT_HINT = {
   ta: 'For example: “Asirvad la 30 ஆயிரம், வாரம் 600, 1 வருஷம். வட்டிக்காரன் கிட்ட 10 ஆயிரம், மாசம் 500 வட்டி”',
   hi: 'For example: “Bandhan se 40 hazaar, hafte ka 500, do saal. Sahukar se 5000, 5 rupaye sekda mahina. Kamai 8000 mahina”',
-  en: 'For example: “Ujjivan 25000, 1200 monthly for 24 months. Moneylender 3000, 300 interest a month. Income 9000 a month”'
+  en: 'For example: “Ujjivan 25000, 1200 monthly for 24 months. Moneylender 3000, 300 interest a month. Income 9000 a month”',
+  kn: 'For example: “ಸ್ಪಂದನದಲ್ಲಿ ಮೂವತ್ತು ಸಾವಿರ, ವಾರಕ್ಕೆ 600, ಒಂದು ವರ್ಷ. ಬಡ್ಡಿ ವ್ಯಾಪಾರಿ ಹತ್ತು ಸಾವಿರ, ತಿಂಗಳಿಗೆ 500 ಬಡ್ಡಿ”',
+  te: 'For example: “స్పందనలో ముప్పై వేలు, వారానికి 600, ఒక సంవత్సరం. వడ్డీ వ్యాపారి దగ్గర పది వేలు, నెలకు 500 వడ్డీ”',
+  ml: 'For example: “ബന്ധനിൽ മുപ്പതിനായിരം, ആഴ്ചയിൽ 600, ഒരു വർഷം. പലിശക്കാരന് പതിനായിരം, മാസം 500 പലിശ”'
 };
 const DEBT_REASON = {
   manyLenders: 'Loans from 3 or more lenders: often a sign of borrowing to repay.',
@@ -1363,7 +1393,7 @@ async function importBackup(file) {
 // ---------- settings ----------
 const OFFLINE_STATUS = { available: 'ready offline ✓', downloadable: 'not downloaded', downloading: 'downloading…', unavailable: 'not offered by this browser: type when offline' };
 async function renderOfflineSpeech() {
-  const langs = ['ta', 'hi', 'en'];
+  const langs = NATIVE_LANGS;
   const status = await Promise.all(langs.map(offlineSpeechStatus));
   $('offlineList').innerHTML = langs.map((l, i) => `<li><span>${esc(LANG_NAME[l])} speech: <b>${esc(OFFLINE_STATUS[status[i]] || status[i])}</b></span>
     ${status[i] === 'downloadable' ? `<button class="btn" type="button" data-offline="${l}">Download</button>` : ''}</li>`).join('');

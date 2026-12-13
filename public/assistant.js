@@ -5,6 +5,7 @@ import { tokenize, findMember } from './parser.js';
 import { loanLimit, dueTotal, groupFlags, groupHealth, rulesOf, interestDue } from './insights.js';
 import { totals, cashBreakdown, expectedCount } from './ledger.js';
 import { bankFile, bankFileSummary } from './bankfile.js';
+import { ANSWERS, CHECK_LABEL as SOUTH_CHECKS, QUESTION_WORDS } from './lines-south.js';
 
 const has = (tokens, words) => tokens.some(t => words.some(w => t === w || (/[^\x00-\x7f]/.test(w) && w.length >= 3 && t.startsWith(w))));
 
@@ -29,6 +30,7 @@ const WORDS = {
   why: ['why', 'reason', 'kyon', 'kyun', 'kyu', 'kyo', 'क्यों', 'क्यूँ', 'क्यूं', 'क्यो', 'वजह', 'कारण', 'yen', 'yaen', 'ஏன்', 'காரணம்'],
   health: ['health', 'score', 'panchasutra', 'rating', 'status', 'nilai', 'நிலை', 'பஞ்சசூத்திரம்', 'हालत', 'स्थिति', 'पंचसूत्र', 'halat']
 };
+for (const [k, list] of Object.entries(QUESTION_WORDS)) (WORDS[k] ||= []).push(...list);
 
 export function isQuestion(text) {
   if (/[?？]/.test(text)) return true;
@@ -92,12 +94,14 @@ const A = {
     dontKnow: ex => `I could not find that. Try asking: "How much loan does ${ex} have?"`
   }
 };
+Object.assign(A, ANSWERS);
 
 export const CHECK_LABEL = {
   ta: { meetings: 'தவறாத கூட்டம்', savings: 'தவறாத சேமிப்பு', lending: 'உள் கடன்', repayment: 'சரியான தவணை', books: 'சரியான கணக்கு' },
   hi: { meetings: 'नियमित बैठक', savings: 'नियमित बचत', lending: 'आंतरिक कर्ज़', repayment: 'समय पर वापसी', books: 'सही हिसाब' },
   en: { meetings: 'Regular meetings', savings: 'Regular savings', lending: 'Internal lending', repayment: 'Timely repayment', books: 'Books up to date' }
 };
+for (const [l, labels] of Object.entries(SOUTH_CHECKS)) CHECK_LABEL[l] = labels;
 
 function build(lang, key, ...args) {
   const L = A[lang] ? lang : 'en';
@@ -132,9 +136,9 @@ export function answerQuestion(text, { group, meetings = [], lang = group.lang, 
   }
 
   // "bank se kitna loan milega?", "வங்கியில் எவ்வளவு கடன் கிடைக்கும்?": the bank file, about the group.
-  if (has(tokens, ['bank', 'banks', 'बैंक', 'வங்கி', 'வங்கியில்', 'பேங்க்', 'grading', 'ग्रेडिंग'])) {
+  if (has(tokens, ['bank', 'banks', 'बैंक', 'வங்கி', 'வங்கியில்', 'பேங்க்', 'grading', 'ग्रेडिंग', ...WORDS.bank])) {
     const f = bankFile(group, meetings, today);
-    const L = ['ta', 'hi', 'en'].includes(lang) ? lang : 'en';
+    const L = ['ta', 'hi', 'en', 'kn', 'te', 'ml'].includes(lang) ? lang : 'en';
     return { say: bankFileSummary(f, L).say, gloss: L === 'en' ? '' : bankFileSummary(f, 'en').say, intent: 'bank', memberId: null };
   }
   if (has(tokens, WORDS.health)) {

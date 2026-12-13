@@ -1,3 +1,4 @@
+import { MEETING, FIELD_LABEL as SOUTH_FIELDS } from './lines-south.js';
 // What the app says aloud, per meeting language. Each line also has an English
 // gloss shown on screen so a judge or an NGO staffer can follow a Tamil meeting.
 // Amounts are spoken as plain digits: every supported voice reads them natively.
@@ -7,6 +8,7 @@ const FIELD_LABEL = {
   hi: { savings: 'बचत', repayment: 'कर्ज़ किस्त', interest: 'ब्याज', fine: 'जुर्माना' },
   en: { savings: 'Savings', repayment: 'Loan repayment', interest: 'Interest', fine: 'Fine' }
 };
+Object.assign(FIELD_LABEL, SOUTH_FIELDS);
 const RS = { ta: 'ரூபாய்', hi: 'रुपये', en: 'rupees' };
 
 const LINES = {
@@ -137,6 +139,7 @@ const LINES = {
     overpaid: (amt, loan) => `Note: repayment is ${amt}, but only ${loan} is outstanding.`
   }
 };
+Object.assign(LINES, MEETING);   // Kannada, Telugu, Malayalam
 
 export function fieldLabel(lang, field) { return (FIELD_LABEL[lang] || FIELD_LABEL.en)[field]; }
 

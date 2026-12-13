@@ -7,3 +7,6 @@ export const LANG_NAME = {
 };
 export const SPEECH_LOCALE = Object.fromEntries(Object.keys(LANG_NAME).map(lang => [lang, lang + '-IN']));
 export const BULBUL_LANGS = new Set(['bn','en','gu','hi','kn','ml','mr','od','pa','ta','te']);
+// Languages with their own key-free parser vocabulary and spoken sentences (Tamil, Hindi and English,
+// plus Kannada, Telugu and Malayalam). Others are bridged through English with a Sarvam key.
+export const NATIVE_LANGS = ['ta', 'hi', 'en', 'kn', 'te', 'ml'];

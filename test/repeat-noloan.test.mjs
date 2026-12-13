@@ -1,0 +1,45 @@
+// "Say it again" must repeat the last prompt in every meeting language, and "100, no loan" must book
+// 100 savings with a zero repayment, never a 100 repayment. Both came from a live Telugu meeting.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseEntry, asksRepeat } from '../public/parser.js';
+
+const members = [{ id: 'n', name: 'Nivedhya' }, { id: 's', name: 'Sithara' }];
+const parse = (text, lang) => parseEntry(text, { members, lang });
+
+test('"no loan" is a zero repayment and leaves the amount for savings', () => {
+  const cases = [
+    ['ఈరోజు ₹100 అండ్ లోన్ ఏం లేదు', 'te'],
+    ['ఈరోజు ₹100 అండ్ లోన్ సున్నా', 'te'],
+    ['आज 100 और लोन कुछ नहीं', 'hi'],
+    ['100 rupees and no loan', 'en'],
+    ['இன்று 100 லோன் இல்லை', 'ta'],
+    ['ಇವತ್ತು 100 ಸಾಲ ಏನೂ ಇಲ್ಲ', 'kn'],
+    ['ഇന്ന് 100 ലോൺ ഒന്നും ഇല്ല', 'ml'],
+  ];
+  for (const [text, lang] of cases) {
+    const r = parse(text, lang);
+    assert.deepEqual(r.fields, { savings: 100, repayment: 0 }, text);
+    assert.equal(r.confirm, null, `${text}: "no loan" is not a rejection`);
+    assert.equal(r.assumed, true, `${text}: an unlabelled amount is read back for confirmation`);
+  }
+});
+
+test('labelled amounts and corrections are unchanged', () => {
+  assert.deepEqual(parse('savings 100 loan 50', 'en').fields, { savings: 100, repayment: 50 });
+  assert.deepEqual(parse('100 savings 50 loan', 'en').fields, { savings: 100, repayment: 50 });
+  assert.deepEqual(parse('సితార పొదుపు ₹500 అండ్ లోన్ ₹10.', 'te').fields, { savings: 500, repayment: 10 });
+  const no = parse('no, loan 50', 'en');
+  assert.deepEqual([no.fields, no.confirm], [{ repayment: 50 }, 'no']);
+  assert.deepEqual(parse('loan nil, savings 200', 'en').fields, { repayment: 0, savings: 200 });
+});
+
+test('asking to hear the prompt again is recognised in every script', () => {
+  for (const text of ['ఇంకోసారి రిపీట్ చేయండి.', 'ఇంకొకసారి మీతో వింతి చెప్పండి.', 'మళ్ళీ చెప్పండి', 'ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ',
+    'ഒന്നുകൂടി പറയൂ', 'மறுபடி சொல்லுங்க', 'फिर से बोलिए', 'repeat please', 'আবার বলুন', 'पुन्हा सांगा',
+    'ફરીથી બોલો', 'ਦੁਬਾਰਾ ਦੱਸੋ', 'ପୁଣି ଥରେ କୁହନ୍ତୁ', 'دوبارہ بتائیں', 'फेरि भन्नुहोस्']) {
+    assert.ok(asksRepeat(text), text);
+  }
+  assert.equal(asksRepeat('సేవింగ్స్ 100'), false);
+  assert.equal(asksRepeat('Nivedhya savings 100'), false);
+});

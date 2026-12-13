@@ -130,6 +130,59 @@ try {
   await page.screenshot({ path: shot('passbook.png'), fullPage: true });
   console.log(`PASS voice passbook lists ${items} members after the demo meeting`);
 
+  // Kannada: the scripted meeting runs start to sealed close, with Kannada read-backs and passbook.
+  const kn = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  kn.on('pageerror', e => errors.push(e.message));
+  await kn.goto(base);
+  await kn.click('[data-demo="kaveri"]');
+  await kn.waitForSelector('#done:not([hidden])', { timeout: 240000 });
+  assert.match(await kn.textContent('#summary'), /Total collected: ₹2,520/);
+  assert.match(await kn.textContent('#summary'), /Cash counted: ₹2,520 ✓/);
+  assert.match(await kn.textContent('#summary'), /ಯಶೋದಾ: absent/);
+  const knLog = await kn.textContent('#log');
+  assert.match(knLog, /ಉಳಿತಾಯ 100 ರೂಪಾಯಿ/, 'Kannada read-back');
+  assert.match(knLog, /ಎಂದಿನ ಮೊತ್ತ/, '"same as usual" in Kannada');
+  assert.match(await kn.textContent('#passbookList'), /ಇಂದು ನೀವು ಕಟ್ಟಿದ್ದು/);
+  await kn.screenshot({ path: shot('kannada-done.png'), fullPage: true });
+  await kn.close();
+  console.log('PASS Kannada demo meeting: attendance with "ಬಿಟ್ಟು", usual entry, question, correction, cash ₹2,520 sealed, Kannada passbook');
+
+  // Telugu and Malayalam: a new group with an English-letter roster, then a typed meeting spoken
+  // in the language, names in its own script.
+  for (const t of [
+    { lang: 'te', group: 'Padma Podupu Sangham', a: 'Padma', b: 'Kavitha', turns: ['అందరూ వచ్చారు', 'అవును', 'పద్మ పొదుపు వంద, అప్పు ఐదొందలు', 'అవును', 'కవిత పొదుపు రెండొందలు', 'అవును', 'పెట్టెలో ఎనిమిది వందలు'], readback: /పొదుపు 100 రూపాయలు/ },
+    { lang: 'ml', group: 'Bindu Kudumbashree', a: 'Bindu', b: 'Sreeja', turns: ['എല്ലാവരും വന്നു', 'ശരി', 'ബിന്ദു സമ്പാദ്യം നൂറ്, വായ്പ അഞ്ഞൂറ്', 'ശരി', 'ശ്രീജ സമ്പാദ്യം ഇരുനൂറ്', 'ശരി', 'പെട്ടിയിൽ എണ്ണൂറ് രൂപ'], readback: /സമ്പാദ്യം 100 രൂപ/ }
+  ]) {
+    const sp = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    sp.on('pageerror', e => errors.push(e.message));
+    await sp.goto(base);
+    await sp.click('#newGroupBtn');
+    await sp.fill('#editorForm [name=name]', t.group);
+    await sp.selectOption('#editorForm [name=lang]', t.lang);
+    await sp.fill('.member-row:not(.head) [data-f=name]', t.a);
+    await sp.fill('.member-row:not(.head) [data-f=savings]', '500');
+    await sp.fill('.member-row:not(.head) [data-f=loan]', '1000');
+    await sp.click('#addMemberBtn');
+    await sp.fill('.member-row:not(.head):nth-child(3) [data-f=name]', t.b);
+    await sp.click('#saveGroupBtn');
+    await sp.waitForSelector('#groupView:not([hidden])');
+    await sp.click('#gvStartBtn');
+    for (const text of t.turns) {
+      await sp.waitForFunction(() => !document.querySelector('#micBtn').classList.contains('speaking'), null, { timeout: 20000 });
+      await sp.fill('#typeInput', text);
+      await sp.click('#typeForm button');
+      await sp.waitForTimeout(400);
+    }
+    await sp.waitForSelector('#yesBtn:text("Confirm & close")', { timeout: 20000 }).catch(async e => { console.log(await sp.textContent('#log')); throw e; });
+    assert.match(await sp.textContent('#log'), t.readback, `${t.lang} read-back`);
+    await sp.click('#yesBtn:text("Confirm & close")');
+    await sp.waitForSelector('#done:not([hidden])', { timeout: 20000 });
+    assert.match(await sp.textContent('#summary'), /Total collected: ₹800/);
+    await sp.screenshot({ path: shot(`meeting-${t.lang}.png`), fullPage: true });
+    await sp.close();
+    console.log(`PASS ${t.lang === 'te' ? 'Telugu' : 'Malayalam'} meeting: names in ${t.lang} script matched an English roster, read-backs in ${t.lang}, cash ₹800 sealed`);
+  }
+
   // Offline: after one visit the service worker serves everything with the network cut.
   const off = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const offErrors = [];
