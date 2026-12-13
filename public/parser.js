@@ -120,7 +120,10 @@ const ABSENT_ENTRY = ['absent', 'varala', 'varalai', 'varalla', 'varavillai', '�
 const CAME = ['came', 'come', 'aayi', 'aai', 'आई', 'आयी', 'आए'];
 const NOT = ['not', 'nahi', 'nahin', 'नहीं', 'नही', 'didnt'];
 // "loan nothing" / "लोन कुछ नहीं" / "లోన్ ఏం లేదు": that column is zero, and the "no" is not a rejection.
-const NOTHING = ['nothing', 'nil', 'none'];
+const NOTHING = ['nothing', 'nil', 'none',
+  // "సేవింగ్స్ ఏమీ లేవు" (none), "ఏం కట్టట్లేదు" / "கட்டல" / "ಕಟ್ಟಿಲ್ಲ" / "അടച്ചില്ല" (not paying): that column is ₹0.
+  'లేవు', 'లేదండి', 'కట్టట్లేదు', 'కట్టలేదు', 'కట్టడంలేదు', 'వేయట్లేదు', 'వేయలేదు', 'వేస్తలేను',
+  'கட்டல', 'கட்டலை', 'கட்டவில்லை', 'ಕಟ್ಟಿಲ್ಲ', 'ಕಟ್ಟುತ್ತಿಲ್ಲ', 'അടച്ചില്ല', 'അടയ്ക്കുന്നില്ല'];
 const FILLER = ['kuch', 'कुछ', 'onnum', 'ஒன்னும்', 'ஒன்றும்', 'ఏం', 'ఏమీ', 'ఏమి', 'em', 'emi', 'ಏನೂ', 'ഒന്നും'];
 // Two-word phrases folded into one keyword: "paid back" -> repay, "last time" / "pichli baar" -> same.
 const LAST = ['last', 'pichli', 'pichhli', 'pichle', 'पिछली', 'पिछले', 'pona', 'போன'];

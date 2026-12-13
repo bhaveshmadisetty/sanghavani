@@ -43,3 +43,11 @@ test('asking to hear the prompt again is recognised in every script', () => {
   assert.equal(asksRepeat('సేవింగ్స్ 100'), false);
   assert.equal(asksRepeat('Nivedhya savings 100'), false);
 });
+
+test('Telugu "no savings this time" / "not paying" books ₹0 for that column, not a missing amount', () => {
+  const te = text => parseEntry(text, { members, lang: 'te' }).fields;
+  assert.deepEqual(te('ఈసారి సేవింగ్స్ ఏమీ లేవు. లోన్ రీపేమెంట్ వచ్చి 200 రూపీస్ వేస్తున్నాను.'), { savings: 0, repayment: 200 });
+  assert.deepEqual(te('నేను 5000 లోన్ కట్టేస్తున్నాను, సేవింగ్స్ ఏం కట్టట్లేదు.'), { repayment: 5000, savings: 0 });
+  assert.deepEqual(te('పొదుపు వంద, అప్పు కట్టలేదు'), { savings: 100, repayment: 0 });
+  assert.deepEqual(te('సేవింగ్స్ 100 అప్పు 500'), { savings: 100, repayment: 500 });
+});
