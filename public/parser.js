@@ -100,6 +100,11 @@ const FIELD_WORDS = {
   interest: ['interest', 'vatti', 'vaddi', 'வட்டி', 'byaj', 'byaaj', 'ब्याज', 'sood', 'सूद', 'इंटरेस्ट', 'इन्टरेस्ट', 'इंट्रेस्ट'],
   fine: ['fine', 'penalty', 'abaradham', 'abaratham', 'அபராதம்', 'தண்டம்', 'jurmana', 'जुर्माना', 'dand', 'दंड', 'फाइन', 'फ़ाइन', 'पेनल्टी']
 };
+// English money words as people say them in Tamil, Telugu, Kannada and Malayalam script ("ఇంట్రెస్ట్", "ரீபேமெண்ட்").
+FIELD_WORDS.savings.push('சேவிங்ஸ்', 'சேவிங்', 'ಸೇವಿಂಗ್ಸ್', 'ಸೇವಿಂಗ್', 'സേവിംഗ്സ്', 'സേവിങ്സ്');
+FIELD_WORDS.repayment.push('ரீபேமெண்ட்', 'ரிபேமெண்ட்', 'రీపేమెంట్', 'రిపేమెంట్', 'ರೀಪೇಮೆಂಟ್', 'ರಿಪೇಮೆಂಟ್', 'റീപേമെന്റ്', 'റിപേമെന്റ്');
+FIELD_WORDS.interest.push('இன்ட்ரஸ்ட்', 'இன்ட்ரெஸ்ட்', 'இண்டரெஸ்ட்', 'ఇంట్రెస్ట్', 'ఇంటరెస్ట్', 'ఇంట్రస్ట్', 'ಇಂಟರೆಸ್ಟ್', 'ಇಂಟ್ರೆಸ್ಟ್', 'ഇന്ററസ്റ്റ്', 'ഇന്ററെസ്റ്റ്', 'ഇന്റ്രസ്റ്റ്');
+FIELD_WORDS.fine.push('பைன்', 'ఫైన్', 'ಫೈನ್', 'ഫൈൻ');
 export const FIELDS = ['savings', 'repayment', 'interest', 'fine'];
 
 const YES = ['yes', 'ok', 'okay', 'correct', 'right', 'sari', 'seri', 'saree', 'aamaa', 'aama', 'aamam',
@@ -313,6 +318,15 @@ export function unclearMember(text, members) {
 }
 
 // ---------- numbers ----------
+// "ఒక 3500", "ஒரு 500", "ഒരു 200", "एक 500", "ఒక లోన్": the word for "one" used as "a" / "about".
+// It is a number only when a hundred / thousand / lakh follows ("ఒక వెయ్యి" = 1000).
+const ONE_AS_ARTICLE = ['ఒక', 'oka', 'ஒரு', 'oru', 'ഒരു', 'ಒಂದು', 'ಒಂದ್', 'ondu', 'एक', 'ek'];
+export function isArticle(tokens, i, lang = 'ta') {
+  if (!ONE_AS_ARTICLE.includes(tokens[i])) return false;
+  const lex = LEX[lang] || LEX.en, next = tokens[i + 1];
+  return !(next && (lookup(lex.mult, next) !== undefined || lookup(lex.frac, next) !== undefined));
+}
+
 // Reads number words/digits starting at tokens[i]. Returns { value, end } or null.
 export function readNumber(tokens, i, lang = 'ta') {
   const lex = LEX[lang] || LEX.en;
@@ -391,6 +405,7 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
 
   for (let i = 0; i < tokens.length;) {
     const t = tokens[i];
+    if (isArticle(tokens, i, lang)) { i++; continue; }
     const num = readNumber(tokens, i, lang);
     if (num) {
       if (field && !(field in fields) && !fieldFilledAfterKeyword) { fields[field] = num.value; fieldFilledAfterKeyword = true; }
@@ -509,6 +524,7 @@ export function asksExpectedCash(text) {
 export function parseAmount(text, lang = 'ta') {
   const tokens = tokenize(text);
   for (let i = 0; i < tokens.length; i++) {
+    if (isArticle(tokens, i, lang)) continue;
     const n = readNumber(tokens, i, lang);
     if (n) return n.value;
   }

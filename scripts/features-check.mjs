@@ -147,6 +147,23 @@ try {
   await kn.close();
   console.log('PASS Kannada demo meeting: attendance with "ಬಿಟ್ಟು", usual entry, question, correction, cash ₹2,520 sealed, Kannada passbook');
 
+  // Memory in the read-back: an amount added while confirming joins what she already said.
+  const mem = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  mem.on('pageerror', e => errors.push(e.message));
+  await mem.goto(base);
+  await mem.click('[data-start="ujala"]');
+  for (const text of ['सभी लोग आ गए हैं', 'हाँ', 'मेरा सेविंग्स 200, लोन का रीपेमेंट 2500', 'मैं 40 रुपीस का इंटरेस्ट भी पे करूँगा']) {
+    await mem.waitForFunction(() => !document.querySelector('#micBtn').classList.contains('speaking'), null, { timeout: 20000 });
+    await mem.fill('#typeInput', text); await mem.click('#typeForm button'); await mem.waitForTimeout(500);
+  }
+  await mem.waitForTimeout(500);
+  const replies = await mem.$$eval('#log .bubble.app', b => b.map(x => x.innerText));
+  const last = replies[replies.length - 1] || '';
+  if (process.env.DEBUG_MEM) console.log(replies.join('\n---\n'));
+  assert.match(last, /200/, 'savings kept'); assert.match(last, /2500/, 'repayment kept'); assert.match(last, /40/, 'interest added');
+  await mem.close();
+  console.log('PASS read-back memory: "₹40 interest too" is added to ₹200 savings and ₹2,500 repayment, not replacing them');
+
   // Telugu demo group (Varalakshmi's): absent member, "same as usual", a balance question, a misheard
   // instalment above her loan that is refused and corrected, cash ₹2,530 counted and sealed.
   const te = await browser.newPage({ viewport: { width: 1280, height: 900 } });

@@ -4,7 +4,7 @@
 // how much she would save if the group lent her the money to close the costliest one.
 // Nothing here stores or sends anything: the result lives on screen until it is closed.
 // Pure ES module, shared by the browser and the Node tests. No network, no keys.
-import { tokenize, readNumber } from './parser.js';
+import { tokenize, readNumber, isArticle } from './parser.js';
 import { rulesOf, loanLimit } from './insights.js';
 import { DEBT, DEBT_KIND } from './lines-south.js';
 
@@ -111,6 +111,7 @@ function readLoan(seg, lang) {
   const periodNear = (i, end) => [t[end], t[end + 1], t[i - 1], t[i - 2]].map(x => x && periodOf(x)).find(Boolean) || null;
   const amounts = [];
   for (let i = 0; i < t.length;) {
+    if (isArticle(t, i, lang)) { i++; continue; }
     const n = readNumber(t, i, lang);
     if (!n) { i++; continue; }
     const v = n.value, end = n.end;

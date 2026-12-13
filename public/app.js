@@ -441,7 +441,10 @@ async function onEntry(text, meaning) {
       // A repayment the balance rejected is dropped unless she says it again.
       const { repayment: _rejected, ...kept } = S.pending.fields;
       const base = overpaid ? kept : S.pending.fields;
-      const merged = (r.confirm === 'no' || edit || previous || overpaid) && !meaning?.replace ? { ...base, ...fields } : fields;
+      // Memory: an amount said while confirming ("₹40 interest too") is added to what she already said.
+      // Start fresh only when she asks to, or when either turn's amounts were placed by register order.
+      const fresh = meaning?.replace || S.pending.assumed || (!meaning && r.assumed);
+      const merged = fresh ? fields : { ...base, ...fields };
       S.pending = { ...S.pending, restate:false, fields: merged, assumed: r.confirm === 'no' ? S.pending.assumed && r.assumed : r.assumed, notes: [] };
       return ask(entryBack());
     }
