@@ -1,4 +1,4 @@
-import { newMeeting, commitEntry } from './ledger.js';
+import { newMeeting, commitEntry, openingOf } from './ledger.js';
 
 // Demo groups. Names, places and balances are illustrative, not real people.
 // aliases cover the spellings a speech engine or a typist may produce.
@@ -46,6 +46,21 @@ export const SEED_GROUPS = [
       { id: 'k3', name: 'Shobha', native: 'ಶೋಭಾ', aliases: ['Sobha', 'Shoba', 'ಶೋಭಾ', 'ಶೋಭ'], savings: 2600, loan: 6000 },
       { id: 'k4', name: 'Nagarathna', native: 'ನಾಗರತ್ನ', aliases: ['Nagaratna', 'ನಾಗರತ್ನ', 'ನಾಗರತ್ನಾ'], savings: 1500, loan: 2000 },
       { id: 'k5', name: 'Yashoda', native: 'ಯಶೋದಾ', aliases: ['Yashodha', 'Yasoda', 'ಯಶೋದಾ', 'ಯಶೋದ'], savings: 2100, loan: 0 }
+    ]
+  },
+  {
+    id: 'godavari',
+    name: 'Godavari Mahila Podupu Sangham',
+    nativeName: 'గోదావరి మహిళా పొదుపు సంఘం',
+    place: 'Rajahmundry, Andhra Pradesh (demo)',
+    lang: 'te',
+    rules: { fixedSavings: 100, interestRate: 1, loanRatio: 2 },
+    members: [
+      { id: 'd1', name: 'Varalakshmi', native: 'వరలక్ష్మి', aliases: ['Varalaxmi', 'Vara Lakshmi', 'Varalakshmy', 'వరలక్ష్మి', 'వరలక్ష్మీ', 'వరలక్ష్మ'], savings: 2500, loan: 5000 },
+      { id: 'd2', name: 'Padmavathi', native: 'పద్మావతి', aliases: ['Padmavati', 'Padma', 'పద్మావతి', 'పద్మావతీ', 'పద్మ'], savings: 1800, loan: 0 },
+      { id: 'd3', name: 'Sujatha', native: 'సుజాత', aliases: ['Sujata', 'సుజాత', 'సుజాతా'], savings: 2300, loan: 6000 },
+      { id: 'd4', name: 'Ramadevi', native: 'రమాదేవి', aliases: ['Rama Devi', 'Ramadevy', 'రమాదేవి', 'రమ'], savings: 1400, loan: 2000 },
+      { id: 'd5', name: 'Kavitha', native: 'కవిత', aliases: ['Kavita', 'కవిత', 'కవితా'], savings: 2000, loan: 0 }
     ]
   }
 ];
@@ -106,6 +121,22 @@ export const DEMO_SCRIPTS = {
     { who: 'Leader', text: 'ಡಬ್ಬದಲ್ಲಿ ಎರಡು ಸಾವಿರದ ಐನೂರ ಇಪ್ಪತ್ತು ರೂಪಾಯಿ' },
     { who: 'Leader', text: 'ಹೌದು' }
   ],
+  godavari: [
+    { who: 'Leader', text: 'అందరూ వచ్చారు, కవిత తప్ప' },
+    { who: 'Leader', text: 'అవును' },
+    { who: 'Varalakshmi', text: 'వరలక్ష్మి పొదుపు వంద, అప్పు ఐదొందలు, వడ్డీ యాభై' },
+    { who: 'Varalakshmi', text: 'అవును' },
+    { who: 'Padmavathi', text: 'పద్మావతి, ఎప్పటిలాగే' },
+    { who: 'Padmavathi', text: 'అవును' },
+    { who: 'Sujatha', text: 'నా అప్పు ఇంకా ఎంత ఉంది?' },
+    { who: 'Sujatha', text: 'సుజాత పొదుపు వంద, కిస్తీ వెయ్యి, వడ్డీ అరవై' },
+    { who: 'Sujatha', text: 'అవును' },
+    { who: 'Ramadevi', text: 'రమాదేవి పొదుపు రెండొందలు, కిస్తీ ఐదు వేలు' },
+    { who: 'Ramadevi', text: 'కాదు, పొదుపు వంద, కిస్తీ ఐదొందలు, వడ్డీ ఇరవై' },
+    { who: 'Ramadevi', text: 'అవును' },
+    { who: 'Leader', text: 'డబ్బాలో రెండు వేల ఐదొందల ముప్పై రూపాయలు' },
+    { who: 'Leader', text: 'అవును' }
+  ],
   ujala: [
     { who: 'Leader', text: 'सब आ गई, शबाना नहीं आई' },
     { who: 'Leader', text: 'हाँ' },
@@ -144,6 +175,12 @@ const PAST = {
     { absent: ['k5'], entries: { k1: { savings: 100, repayment: 500, interest: 40 }, k2: { savings: 100 },
       k3: { savings: 100, repayment: 1000, interest: 60 }, k4: { savings: 100, interest: 20 } } }
   ],
+  godavari: [
+    { absent: [], entries: { d1: { savings: 100, repayment: 500, interest: 55 }, d2: { savings: 100 },
+      d3: { savings: 100, repayment: 1000, interest: 70 }, d4: { savings: 100, interest: 20 }, d5: { savings: 100 } } },
+    { absent: ['d5'], entries: { d1: { savings: 100, repayment: 500, interest: 50 }, d2: { savings: 100 },
+      d3: { savings: 100, repayment: 1000, interest: 65 }, d4: { savings: 100, interest: 20 } } }
+  ],
   ujala: [
     { absent: [], entries: { u1: { savings: 100, repayment: 500, interest: 45 }, u2: { savings: 100 },
       u3: { savings: 100, repayment: 1000, interest: 70 }, u4: { savings: 100, interest: 20 }, u5: { savings: 100 } } },
@@ -155,25 +192,25 @@ const PAST = {
 export function seedHistory(today = new Date()) {
   const out = [];
   for (const g of SEED_GROUPS) {
+    // Opening balances, worked back from today's balances through every past entry.
+    const bal = g.members.map(mem => {
+      const paid = key => PAST[g.id].reduce((s, p) => s + (p.entries[mem.id]?.[key] || 0), 0);
+      return { id: mem.id, savings: mem.savings - paid('savings'), loan: mem.loan + paid('repayment') };
+    });
     PAST[g.id].forEach((p, k) => {
+      const before = bal.map(b => ({ ...b }));
+      for (const b of bal) { b.savings += p.entries[b.id]?.savings || 0; b.loan -= p.entries[b.id]?.repayment || 0; }
       const d = new Date(today); d.setDate(d.getDate() - 28 + 14 * k);
       const date = d.toISOString().slice(0, 10);
       const m = newMeeting(g, date);
       m.id = `${g.id}-${date}-seed`;
+      m.opening = openingOf(before);
       for (const mem of g.members) m.attendance[mem.id] = p.absent.includes(mem.id) ? 'absent' : 'present';
       Object.entries(p.entries).forEach(([id, fields], i) => commitEntry(m, id, fields, `${date}T10:${String(10 + i).padStart(2, '0')}:00.000Z`));
       const total = Object.values(m.entries).reduce((s, e) => s + Object.values(e.fields).reduce((a, b) => a + b, 0), 0);
       m.cashCounted = total; m.closed = true;
-      out.unshift({ groupId: g.id, groupName: g.name, date, total, seal: m.chain[m.chain.length - 1].seal, cash: total, meeting: m });
+      out.unshift({ groupId: g.id, groupName: g.name, date, total, seal: m.chain[m.chain.length - 1].seal, cash: total, meeting: m, before });
     });
-    // Balances before each meeting, worked back from today's balances (newest meeting first).
-    const bal = Object.fromEntries(g.members.map(mem => [mem.id, { savings: mem.savings, loan: mem.loan }]));
-    for (const h of out.filter(x => x.groupId === g.id)) {
-      for (const [id, e] of Object.entries(h.meeting.entries)) {
-        bal[id] = { savings: bal[id].savings - (e.fields.savings || 0), loan: bal[id].loan + (e.fields.repayment || 0) };
-      }
-      h.before = g.members.map(mem => ({ id: mem.id, ...bal[mem.id] }));
-    }
   }
   return out;
 }

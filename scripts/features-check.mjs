@@ -147,6 +147,20 @@ try {
   await kn.close();
   console.log('PASS Kannada demo meeting: attendance with "ಬಿಟ್ಟು", usual entry, question, correction, cash ₹2,520 sealed, Kannada passbook');
 
+  // Telugu demo group (Varalakshmi's): absent member, "same as usual", a balance question, a misheard
+  // instalment above her loan that is refused and corrected, cash ₹2,530 counted and sealed.
+  const te = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  te.on('pageerror', e => errors.push(e.message));
+  await te.goto(base);
+  await te.click('[data-demo="godavari"]');
+  await te.waitForSelector('#done:not([hidden])', { timeout: 240000 });
+  assert.match(await te.textContent('#summary'), /గోదావరి/);
+  const teLog = await te.textContent('#log');
+  assert.match(teLog, /వరలక్ష్మి: పొదుపు 100 రూపాయలు/, 'Telugu read-back for Varalakshmi');
+  assert.match(teLog, /కిస్తీ దానికంటే ఎక్కువగా ఉంది/, 'instalment above the loan is refused');
+  await te.close();
+  console.log('PASS Telugu demo meeting (Godavari, Varalakshmi): usual entry, question, refused over-repayment, cash ₹2,530 sealed');
+
   // Telugu and Malayalam: a new group with an English-letter roster, then a typed meeting spoken
   // in the language, names in its own script.
   for (const t of [
