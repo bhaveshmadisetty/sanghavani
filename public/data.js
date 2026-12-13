@@ -1,4 +1,7 @@
-import { newMeeting, commitEntry, openingOf } from './ledger.js';
+import { newMeeting, commitEntry } from './ledger.js';
+
+// Opening balances as [id, savings, loan]; kept here so the demo data does not depend on a newer ledger.js.
+const openingOf = members => members.map(m => [m.id, m.savings, m.loan]);
 
 // Demo groups. Names, places and balances are illustrative, not real people.
 // aliases cover the spellings a speech engine or a typist may produce.
