@@ -440,3 +440,57 @@ dialog::backdrop { background: rgba(36, 27, 47, .5); }
 @media (max-width: 860px) { .tools { grid-template-columns: 1fr; } }
 
 .table-wrap { position: relative; }   /* keeps hidden header labels inside the scroll box */
+
+/* Micro-interactions: every tap answers within 120 ms, new lines of the conversation ease in, dialogs
+   open softly. Transform and opacity only; all of it is switched off for reduced motion. */
+html { -webkit-tap-highlight-color: transparent; }
+button, .btn, .chip-btn, .pill, select, summary, a { touch-action: manipulation; }
+.btn, .mic, .chip-btn, .pill {
+  transition: transform .12s ease, background-color .18s ease, box-shadow .18s ease, filter .18s ease, color .18s ease;
+}
+.btn:hover:not(:disabled), .chip-btn:hover, .pill:hover { filter: brightness(.96); }
+.btn.primary:hover:not(:disabled), .mic:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:active:not(:disabled), .chip-btn:active, .pill:active { transform: scale(.96); }
+.mic:active:not(:disabled) { transform: scale(.97); }
+select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.bubble { animation: bubble-in .24s cubic-bezier(.2, .8, .2, 1) both; }
+.bubble.app { transform-origin: 0 0; }
+.bubble.member { transform-origin: 100% 0; }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+.log { scroll-behavior: smooth; }
+
+.stepper li { transition: background-color .3s ease, color .3s ease; }
+
+dialog { overscroll-behavior: contain; }
+dialog[open] { animation: dialog-in .2s cubic-bezier(.2, .8, .2, 1); }
+dialog[open]::backdrop { animation: fade-in .2s ease-out; }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+.totals, .chip b, .progress, .member .bal, .members small { font-variant-numeric: tabular-nums; }
+h1, h2, .prompt { text-wrap: balance; }
+
+/* Curated to the meeting itself: whose turn it is, which step the group is on, and the seal. */
+.member.current::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--brand), inset 0 0 18px color-mix(in srgb, var(--brand) 18%, transparent);
+  opacity: .35; animation: her-turn 2.6s ease-in-out infinite;
+}
+@keyframes her-turn { 50% { opacity: 1; } }
+.stepper li.now { animation: step-on .36s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes step-on { from { opacity: .5; transform: scale(.88); } }
+.stepper li.past { animation: step-done .3s ease-out; }
+@keyframes step-done { from { opacity: .6; } }
+.done-card .seal-label { animation: fade-in .4s ease-out .05s both; }
+.done-card .seal { animation: seal-press .55s cubic-bezier(.3, 1.45, .5, 1) .15s both; }
+@keyframes seal-press { from { opacity: 0; transform: scale(1.7); } 70% { opacity: 1; } }
+.done-card .summary { animation: fade-in .4s ease-out .45s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble, dialog[open], dialog[open]::backdrop, .stepper li.now, .stepper li.past, .done-card .seal-label, .done-card .seal, .done-card .summary { animation: none; }
+  .member.current::after { animation: none; opacity: 1; }
+  .btn, .mic, .chip-btn, .pill, .stepper li { transition: none; }
+  .btn:active:not(:disabled), .chip-btn:active, .pill:active, .mic:active:not(:disabled) { transform: none; }
+  .log { scroll-behavior: auto; }
+}

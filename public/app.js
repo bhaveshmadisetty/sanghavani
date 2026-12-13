@@ -255,7 +255,12 @@ async function heard(text, alternatives = [text], who) {
       addBubble('member', who || 'Leader', text);
       return await clarifyPayment('oneMember');
     }
-    if (sarvamReady() && !S.isDemo && !who?.startsWith('Tapped')) {
+    // A plain "yes" / "no" ("सही है", "హా", "ok") with no names or amounts is settled by the rules.
+    // Sent to the AI, it can come back as attendance marks or a fresh entry and loop the question.
+    const quick = parseEntry(text, { members, lang: L });
+    const plainAnswer = quick.confirm && !Object.keys(quick.fields).length && !quick.memberId && !quick.usual
+      && !Object.keys(parseAttendance(text, { members })).length;
+    if (sarvamReady() && !S.isDemo && !who?.startsWith('Tapped') && !plainAnswer) {
       const meeting = S.meeting;
       const phase = S.phase;
       addBubble('member', who || (phase === 'entries' ? member(S.currentId)?.name : 'Leader'), text);
@@ -304,12 +309,19 @@ async function onAttendance(text, meaning) {
   const r = meaning ? { confirm: ['yes','no'].includes(meaning.intent) ? meaning.intent : null } : parseEntry(text, { members, lang: lang() });
   const marks = meaning ? (meaning.intent === 'attendance' ? meaning.marks : {}) : parseAttendance(text, { members });
   if (S.pending?.kind === 'rollCall') {
-    if (Object.keys(marks).length) Object.assign(S.meeting.attendance, marks);
+    // The AI may only mark people the speaker actually named ("सब आ गए", "Meena absent"). From a
+    // misheard answer ("साबित कागज़") it must not invent the whole register: ask the same name again.
+    const named = meaning ? Object.keys(parseAttendance(text, { members })).length > 0 : true;
+    if (Object.keys(marks).length && named) Object.assign(S.meeting.attendance, marks);
     else if (r.confirm) S.meeting.attendance[S.pending.memberId] = r.confirm === 'yes' ? 'present' : 'absent';
+    else return ask(line(lang(), 'rollCall', nameOf(member(S.pending.memberId)), true));
     return askNextAttendance();
   }
   if (S.pending?.kind === 'attendance') {
-    if (Object.keys(marks).length) { Object.assign(S.meeting.attendance, marks); return ask(attendanceBack()); }
+    const named = meaning ? Object.keys(parseAttendance(text, { members })).length > 0 : true;
+    const changes = Object.entries(marks).some(([id, v]) => S.meeting.attendance[id] !== v);
+    if (Object.keys(marks).length && named && changes) { Object.assign(S.meeting.attendance, marks); return ask(attendanceBack()); }
+    if (Object.keys(marks).length && !changes && !r.confirm) return beginEntries();   // the same register said again = agreement
     if (r.confirm === 'yes') return beginEntries();
     if (r.confirm === 'no') { S.meeting.attendance = {}; return askNextAttendance(); }
     return ask(line(lang(), 'yesOrNo'));
