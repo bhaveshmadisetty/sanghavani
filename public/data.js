@@ -140,23 +140,24 @@ export const DEMO_SCRIPTS = {
     { who: 'Leader', text: 'డబ్బాలో రెండు వేల ఐదొందల ముప్పై రూపాయలు' },
     { who: 'Leader', text: 'అవును' }
   ],
+  // The hero "Start demo": all five members, mostly smooth. Two things go wrong and are caught:
+  // Sunita's instalment is misheard as more than she owes, and the cash box is ₹100 short until recounted.
   ujala: [
-    { who: 'Leader', text: 'सब आ गई, शबाना नहीं आई' },
+    { who: 'Leader', text: 'सब आ गई हैं' },
     { who: 'Leader', text: 'हाँ' },
-    { who: 'Sunita', text: 'एक मिनट, सुनीता की बचत 100 रुपये है' },
-    { who: 'Sunita', text: 'सुनीता बचत सौ रुपये, किस्त पांच सौ' },
-    { who: 'Sunita', text: 'हाँ सही है' },
+    { who: 'Sunita', text: 'सुनीता बचत सौ, किस्त पांच हज़ार' },
+    { who: 'Sunita', text: 'माफ़ कीजिए, किस्त पांच सौ' },
+    { who: 'Sunita', text: 'हाँ' },
     { who: 'Rekha', text: 'रेखा बचत सौ' },
-    { who: 'Sunita', text: 'रुकिए, सुनीता की बचत 200 रुपये थी' },
-    { who: 'Sunita', text: 'हाँ सही है' },
     { who: 'Rekha', text: 'हाँ' },
     { who: 'Geeta', text: 'गीता बचत सौ, किस्त हज़ार, ब्याज साठ' },
-    { who: 'Geeta', text: 'नहीं, किस्त डेढ़ हज़ार' },
     { who: 'Geeta', text: 'हाँ' },
-    { who: 'Pooja', text: 'Pooja bachat 100, kisht 500, jurmana 10' },
-    { who: 'Pooja', text: 'ठीक है' },
-    { who: 'Leader', text: 'डिब्बे में दो हज़ार नौ सौ सत्तर रुपये' },
-    { who: 'Leader', text: 'फिर से गिना, डिब्बे में 3070 रुपये हैं' },
+    { who: 'Pooja', text: 'पूजा बचत सौ, किस्त पांच सौ, ब्याज बीस' },
+    { who: 'Pooja', text: 'हाँ' },
+    { who: 'Shabana', text: 'शबाना, हमेशा जैसा' },
+    { who: 'Shabana', text: 'हाँ' },
+    { who: 'Leader', text: 'डिब्बे में दो हज़ार चार सौ अस्सी रुपये हैं' },
+    { who: 'Leader', text: 'फिर से गिना, डिब्बे में दो हज़ार पांच सौ अस्सी रुपये हैं' },
     { who: 'Leader', text: 'हाँ' }
   ]
 };
