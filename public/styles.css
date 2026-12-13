@@ -538,3 +538,28 @@ h1, h2, .prompt { text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) { .scene .say, .scene .back, .scene .sealed, .scene-stamp { animation: none; } }
 .hero .btn.primary { margin-top: 16px; }
 .hero small[data-ui="demoNote"] { display: block; margin-top: 8px; color: var(--muted); }
+
+/* iOS-style pass: one large title and one action up top, frosted header, softer cards, capsule buttons. */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", system-ui, "Segoe UI", "Nirmala UI",
+    "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Telugu", "Noto Sans Malayalam", "Noto Sans Devanagari", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.top {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent);
+}
+.hero { padding: 28px 0 12px; }
+.hero h1 {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", system-ui, "Segoe UI", "Nirmala UI", sans-serif;
+  font-size: clamp(2.3rem, 5.6vw, 3.7rem); line-height: 1.04; letter-spacing: -.025em; font-weight: 800; margin: 0 0 24px;
+}
+.hero-cta { min-height: 52px; padding: 12px 26px; font-size: 1.08rem; border-radius: 999px; }
+.btn { border-radius: 12px; }
+.btn.primary { border-radius: 999px; }
+.card { border-radius: 20px; border-color: color-mix(in srgb, var(--line) 65%, transparent); }
+.scene { border-radius: 24px; }
+.scene-step { border-radius: 16px; }
+dialog { border-radius: 20px; }
+.section-title { letter-spacing: .04em; }
