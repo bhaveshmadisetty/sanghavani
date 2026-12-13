@@ -1,3 +1,4 @@
+import { launchSilent } from './silent-browser.mjs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../http-server.mjs';
@@ -7,7 +8,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ||= fileURLToPath(new URL('browsers/', runt
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || new URL('tools/node_modules/playwright/index.mjs', runtime).href);
 const server = createApp({});
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const browser = await chromium.launch();
+const browser = await launchSilent(chromium);
 try {
   const page = await browser.newPage();
   await page.addInitScript(() => {

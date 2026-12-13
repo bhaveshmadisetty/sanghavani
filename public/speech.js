@@ -30,8 +30,36 @@ function loadVoices() {
 
 export async function browserVoiceFor(lang) {
   const locale = SPEECH_LOCALE[lang];
-  const voices = await loadVoices();
+  // Offline, only voices installed on the device can speak; online ones fail silently.
+  const voices = (await loadVoices()).filter(v => navigator.onLine !== false || v.localService);
   return voices.find(v => v.lang === locale) || voices.find(v => v.lang?.startsWith(lang)) || null;
+}
+
+// ---------- on-device recognition (Chrome's offline speech) ----------
+// Newer Chrome can recognise speech on the device once a language pack is installed.
+// Older versions name the API differently; both are feature-detected, and typing is the fallback.
+let preferLocal = false;
+export const setPreferLocal = on => { preferLocal = !!on; };
+const wantLocal = () => preferLocal || navigator.onLine === false;
+
+/** 'available' | 'downloadable' | 'downloading' | 'unavailable' for on-device speech in this language. */
+export async function offlineSpeechStatus(lang) {
+  const locale = SPEECH_LOCALE[lang];
+  try {
+    if (typeof Recognition?.available === 'function') return await Recognition.available({ langs: [locale], processLocally: true });
+    if (typeof Recognition?.availableOnDevice === 'function') return await Recognition.availableOnDevice(locale);
+  } catch { /* fall through */ }
+  return 'unavailable';
+}
+
+/** Download the on-device language pack while online. Resolves true when it is installed or on its way. */
+export async function prepareOfflineSpeech(lang) {
+  const locale = SPEECH_LOCALE[lang];
+  try {
+    if (typeof Recognition?.install === 'function') return !!(await Recognition.install({ langs: [locale], processLocally: true }));
+    if (typeof Recognition?.installOnDevice === 'function') return !!(await Recognition.installOnDevice(locale));
+  } catch { /* not supported */ }
+  return false;
 }
 
 function keyHeader(key) { return key ? { 'x-sarvam-key': key } : {}; }
@@ -54,6 +82,7 @@ export function aiRequest(path, body, key) {
 function listenChrome(lang, { onInterim } = {}) {
   const rec = new Recognition();
   rec.lang = SPEECH_LOCALE[lang];
+  if (wantLocal()) { rec.processLocally = true; rec.mode = 'ondevice-only'; }   // ignored by browsers without it
   rec.interimResults = true;
   rec.continuous = true;
   rec.maxAlternatives = 3;
@@ -82,8 +111,9 @@ function listenChrome(lang, { onInterim } = {}) {
       const messages = {
         'not-allowed': 'Microphone permission was blocked. Allow it in the address bar or type below.',
         'audio-capture': 'Microphone disconnected or unavailable.',
-        'network': 'Chrome speech recognition lost its connection. Tap the mic to retry.',
-        'language-not-supported': 'This browser cannot recognise this language. Try another speech engine.'
+        'network': 'No internet for speech recognition. Tap the mic to try on-device speech, or type below.',
+        'service-not-allowed': 'Offline speech is not installed for this language. Type below; everything else works offline.',
+        'language-not-supported': 'This language cannot be heard here (offline speech may not be installed). Type below, or try another speech engine.'
       };
       reject(new SpeechError(messages[e.error] || `Speech recognition stopped (${e.error}).`, e.error));
     };

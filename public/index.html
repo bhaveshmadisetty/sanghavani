@@ -7,7 +7,9 @@
   <meta name="description" content="Voice ledger for women's self-help group meetings: speak the meeting, every member hears and confirms her own record.">
   <meta name="theme-color" content="#7a2e12">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
+  <script defer src="vendor/qrcode.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -21,6 +23,7 @@
     </a>
     <div class="top-actions">
       <select id="meetingLanguage" class="pill" aria-label="Meeting language" title="Meeting language"></select>
+      <span id="netPill" class="pill net-pill" role="status" hidden title="No internet: the ledger, typing, seals, passports and the bank file still work.">● Offline</span>
       <button id="engineBtn" class="pill" type="button" aria-haspopup="dialog">Voice: …</button>
     </div>
   </header>
@@ -73,6 +76,26 @@
         </div>
       </div>
 
+      <section class="tools" aria-label="Beyond the register">
+        <article class="tool">
+          <h3>🏦 Bank loan file</h3>
+          <p>Is the group ready for a bank loan, and for how much? Six months graded from the sealed books.</p>
+          <button id="toolBank" class="btn primary" type="button">Prepare bank file</button>
+        </article>
+        <article class="tool">
+          <h3>🪪 Credit passport</h3>
+          <p>Her savings and repayment record, signed by the group. A bank scans the QR to check it.</p>
+          <div class="tool-row"><label class="sr-only" for="toolPassMember">Member</label><select id="toolPassMember"></select>
+          <button id="toolPass" class="btn" type="button">Show passport</button></div>
+        </article>
+        <article class="tool">
+          <h3>🛡️ Karz Kavach</h3>
+          <p>Private debt check: she speaks her outside loans and sees the true cost and a cheaper way out.</p>
+          <div class="tool-row"><label class="sr-only" for="toolDebtMember">Member</label><select id="toolDebtMember"></select>
+          <button id="toolDebt" class="btn" type="button">Check privately</button></div>
+        </article>
+      </section>
+
       <div class="gv-grid">
         <section class="panel ask" aria-labelledby="askTitle">
           <h3 id="askTitle">Ask the ledger</h3>
@@ -101,15 +124,16 @@
         <h3 id="mTitle">Members</h3>
         <div class="table-wrap">
           <table class="ledger">
-            <thead><tr><th>Member</th><th>Savings</th><th>Loan</th><th>Can borrow</th><th>Due next</th></tr></thead>
+            <thead><tr><th>Member</th><th>Savings</th><th>Loan</th><th>Can borrow</th><th>Due next</th><th><span class="sr-only">Credit passport</span></th></tr></thead>
             <tbody id="memberRows"></tbody>
           </table>
         </div>
         <p class="muted small" id="rulesNote"></p>
+        <p class="muted small" id="keyNote"></p>
       </section>
 
       <section class="panel" aria-labelledby="pastTitle">
-        <div class="past-head"><h3 id="pastTitle">Past meetings · sealed chain</h3><button id="verifyBtn" class="btn" type="button">Verify books</button></div>
+        <div class="past-head"><h3 id="pastTitle">Past meetings · sealed chain</h3><span class="row"><button id="bankBtn" class="btn" type="button">Bank loan file</button><button id="verifyBtn" class="btn" type="button">Verify books</button></span></div>
         <p id="verifyResult" class="verify-result" role="status" hidden></p>
         <ul id="pastList" class="past"></ul>
       </section>
@@ -193,6 +217,10 @@
         <p class="seal-label">Meeting seal</p>
         <p class="seal" id="sealCode"></p>
         <p class="muted" id="sealNote"></p>
+        <section class="passbook" aria-labelledby="passbookTitle">
+          <h3 id="passbookTitle">Voice passbook <small class="muted">every member hears her own record</small></h3>
+          <ul id="passbookList" class="passbook-list"></ul>
+        </section>
         <pre id="summary" class="summary"></pre>
         <div class="done-actions">
           <a id="waBtn" class="btn ok" target="_blank" rel="noopener">Share on WhatsApp</a>
@@ -220,6 +248,14 @@
       <label class="block">Voice speed
         <input id="rateInput" type="range" min="0.7" max="1.2" step="0.05">
       </label>
+      <label class="block">Public address for passport QR codes
+        <input id="publicUrlInput" type="url" autocomplete="off" placeholder="Optional, e.g. https://your-app.vercel.app">
+      </label>
+      <fieldset>
+        <legend>Offline</legend>
+        <p class="muted small">The ledger, typed meetings, seals, passports, the debt check and the bank file work with no internet once this page has been opened. Chrome needs a language pack to hear speech offline: download it here while online.</p>
+        <ul id="offlineList" class="offline-list"></ul>
+      </fieldset>
       <details>
         <summary>Privacy</summary>
         <p class="muted">Ledger data stays in this browser. With the Chrome engine, Chrome sends audio to Google's speech service; with Sarvam, audio goes through this app's server to Sarvam. Nothing is stored on the server. Production use would run speech on the device or on a government-approved server, after members give consent.</p>
@@ -284,6 +320,71 @@
         </span>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="passportDialog">
+    <div class="settings">
+      <h2 id="ppTitle">Credit passport</h2>
+      <p class="muted small">Her record from the group’s sealed books, signed with the group’s key. A bank scans the code to check that no number was changed.</p>
+      <p id="ppError" class="flag" role="alert" hidden></p>
+      <div class="pp-body">
+        <div id="ppQr" class="pp-qr" role="img" aria-label="QR code for the passport check page"></div>
+        <dl id="ppFacts" class="pp-facts"></dl>
+      </div>
+      <p id="ppLocal" class="note small" hidden>This page runs on this computer, so a phone cannot open the code’s link. Set the public address in Voice settings, or open the check page here.</p>
+      <div class="settings-actions">
+        <a id="ppOpen" class="btn" target="_blank" rel="noopener">Open check page</a>
+        <span class="row">
+          <a id="ppWa" class="btn ok" target="_blank" rel="noopener">Share on WhatsApp</a>
+          <button id="ppClose" class="btn ghost" type="button">Close</button>
+        </span>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="bankDialog">
+    <div class="settings bank-pack">
+      <h2 id="bankTitle">Bank loan file</h2>
+      <p class="muted small">The last 6 months graded against the Panchasutra, from the group’s sealed books. Designed to match what banks ask for; no bank has accepted it yet.</p>
+      <ul id="bankChecks" class="bank-checks"></ul>
+      <p id="bankEstimate" class="bank-estimate"></p>
+      <div class="print-only">
+        <h3>Members</h3>
+        <table class="debt-table" id="bankMembers"></table>
+        <p id="bankSeal" class="small"></p>
+      </div>
+      <div class="settings-actions no-print">
+        <button id="bankHear" class="btn" type="button">▶ Read it out</button>
+        <span class="row">
+          <button id="bankPrint" class="btn ok" type="button">Print bank pack</button>
+          <button id="bankClose" class="btn ghost" type="button">Close</button>
+        </span>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="debtDialog">
+    <form class="settings" id="debtForm" autocomplete="off">
+      <h2 id="debtTitle">Karz Kavach · private debt check</h2>
+      <p class="note small">Private: for her eyes only. Nothing is read aloud or saved. The group sees only a colour, and only if she agrees.</p>
+      <label class="block" for="debtInput">Her loans outside the group, in her own words</label>
+      <div class="type-form">
+        <button id="debtMic" class="mic small-mic" type="button" aria-pressed="false" aria-label="Speak her loans">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9h-2Z"/></svg>
+        </button>
+        <textarea id="debtInput" rows="3"></textarea>
+      </div>
+      <p class="muted small" id="debtHint"></p>
+      <div class="row"><button class="btn primary" type="submit">Check</button></div>
+      <div id="debtResult" aria-live="polite"></div>
+      <div class="settings-actions">
+        <span class="row">
+          <button id="debtHear" class="btn" type="button" hidden>▶ Read it to her</button>
+          <button id="debtShare" class="btn ghost" type="button" hidden>Share only the colour with the group</button>
+        </span>
+        <button id="debtClose" class="btn ghost" type="button">Close and clear</button>
+      </div>
+    </form>
   </dialog>
 
   <footer class="foot">

@@ -4,6 +4,7 @@
 import { tokenize, findMember } from './parser.js';
 import { loanLimit, dueTotal, groupFlags, groupHealth, rulesOf, interestDue } from './insights.js';
 import { totals, cashBreakdown, expectedCount } from './ledger.js';
+import { bankFile, bankFileSummary } from './bankfile.js';
 
 const has = (tokens, words) => tokens.some(t => words.some(w => t === w || (/[^\x00-\x7f]/.test(w) && w.length >= 3 && t.startsWith(w))));
 
@@ -12,7 +13,8 @@ const WORDS = {
     'yarukku', 'enna', 'eppo', 'எவ்வளவு', 'எவ்ளோ', 'எத்தனை', 'யார்', 'யாரு', 'யாருக்கு', 'என்ன', 'எப்போ', 'எப்போது',
     'kitna', 'kitni', 'kitne', 'kaun', 'kya', 'kab', 'kaise', 'कितना', 'कितनी', 'कितने', 'कौन', 'क्या', 'कब', 'कैसे', 'कैसी'],
   eligible: ['eligible', 'eligibility', 'limit', 'borrow', 'get', 'milega', 'milegi', 'mil', 'sakti', 'sakta', 'मिलेगा', 'मिलेगी', 'मिल',
-    'सकती', 'सकता', 'kidaikkum', 'kidaikkuma', 'vaangalaam', 'vaanga', 'கிடைக்கும்', 'கிடைக்குமா', 'வாங்கலாம்', 'வாங்க', 'புதிய', 'new', 'naya', 'नया'],
+    'सकती', 'सकता', 'kidaikkum', 'kidaikkuma', 'vaangalaam', 'vaanga', 'கிடைக்கும்', 'கிடைக்குமா', 'வாங்கலாம்', 'வாங்க', 'புதிய', 'new', 'naya', 'नया',
+    'chahiye', 'चाहिए', 'want', 'wants', 'need', 'needs', 'venum', 'வேணும்', 'வேண்டும்'],
   overdue: ['overdue', 'pending', 'paid', 'pay', 'repaid', 'default', 'defaulter', 'kattala', 'kattalai', 'kattavillai', 'கட்டல',
     'கட்டலை', 'கட்டவில்லை', 'கட்டாதவர்', 'कटौती', 'diya', 'di', 'दिया', 'दी', 'chukaya', 'चुकाया', 'bhara', 'भरा'],
   absent: ['absent', 'missed', 'miss', 'varala', 'varalai', 'வரல', 'வரலை', 'வரவில்லை', 'வராதவர்', 'aayi', 'aai', 'आई', 'gairhazir', 'गैरहाज़िर', 'गैरहाजिर'],
@@ -129,6 +131,12 @@ export function answerQuestion(text, { group, meetings = [], lang = group.lang, 
     return out('why', 'notRecorded');
   }
 
+  // "bank se kitna loan milega?", "வங்கியில் எவ்வளவு கடன் கிடைக்கும்?": the bank file, about the group.
+  if (has(tokens, ['bank', 'banks', 'बैंक', 'வங்கி', 'வங்கியில்', 'பேங்க்', 'grading', 'ग्रेडिंग'])) {
+    const f = bankFile(group, meetings, today);
+    const L = ['ta', 'hi', 'en'].includes(lang) ? lang : 'en';
+    return { say: bankFileSummary(f, L).say, gloss: L === 'en' ? '' : bankFileSummary(f, 'en').say, intent: 'bank', memberId: null };
+  }
   if (has(tokens, WORDS.health)) {
     const h = groupHealth(group, meetings, today);
     const miss = L => h.checks.filter(c => !c.ok).map(c => CHECK_LABEL[L][c.key]).join(', ');

@@ -360,3 +360,94 @@ dialog::backdrop { background: rgba(20, 10, 5, .45); }
   .top { position: static; }   /* on a phone the progress line stays in view instead of the header */
   .progress { position: sticky; top: 0; z-index: 4; box-shadow: var(--shadow); }
 }
+
+/* Credit passport dialog */
+.pp-body { display: grid; grid-template-columns: minmax(0, 220px) 1fr; gap: 16px; align-items: start; margin: 12px 0; }
+.pp-qr { background: #fff; padding: 8px; border-radius: 10px; border: 1px solid var(--line); line-height: 0; }
+.pp-qr svg { width: 100%; height: auto; display: block; }
+.pp-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+.pp-facts dt { color: var(--muted); }
+.pp-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pp-key { font-family: ui-monospace, Consolas, monospace; }
+@media (max-width: 520px) { .pp-body { grid-template-columns: 1fr; } .pp-qr { max-width: 240px; } }
+
+/* Voice passbook on the done screen */
+.passbook { text-align: left; margin: 16px 0; }
+.passbook h3 { margin: 0 0 8px; font-size: 17px; }
+.passbook-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.passbook-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.passbook-list p { margin: 0; font-size: 14px; color: var(--muted); grid-column: 1 / -1; }
+.passbook-list .row { gap: 6px; }
+
+/* Karz Kavach private debt check */
+#debtInput { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); resize: vertical; }
+.debt-signal { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; padding: 6px 12px; border-radius: 999px; margin: 12px 0 8px; }
+.debt-signal.green { background: var(--ok-soft); color: var(--ok); }
+.debt-signal.amber { background: #fdf1d2; color: #8a5a00; }
+.debt-signal.red { background: var(--warn-soft); color: var(--warn); }
+.debt-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+.debt-table th, .debt-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.debt-table td.num, .debt-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.debt-swap { background: var(--ok-soft); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.debt-reasons { margin: 4px 0 0; padding-left: 20px; font-size: 14px; }
+.sig-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.sig-dot.green { background: var(--ok); } .sig-dot.amber { background: #d99a00; } .sig-dot.red { background: var(--warn); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .debt-signal.amber { background: #3a2e12; color: #f0bf4c; } }
+:root[data-theme="dark"] .debt-signal.amber { background: #3a2e12; color: #f0bf4c; }
+.ledger td [data-debt] { margin-left: 10px; }
+
+
+/* verify.html: credit passport check */
+.vp { max-width: 560px; margin: 0 auto; padding: 16px; }
+.vp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.vp-top a { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 700; }
+.vp-lang { display: flex; gap: 4px; }
+.vp-lang button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 14px; cursor: pointer; }
+.vp-lang button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.vp-status { border-radius: var(--radius); padding: 16px; margin: 8px 0 16px; border: 2px solid; }
+.vp-status.ok { background: var(--ok-soft); border-color: var(--ok); }
+.vp-status.bad { background: var(--warn-soft); border-color: var(--warn); }
+.vp-status h1 { margin: 0 0 4px; font-size: 22px; }
+.vp-status p { margin: 0; }
+.vp-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+.vp-card h2 { margin: 0; font-size: 20px; }
+.vp-card dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 16px 0 0; }
+.vp-card dt { color: var(--muted); }
+.vp-card dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.vp-key { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+.vp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.vp-note { color: var(--muted); font-size: 14px; }
+.vp-top a img { display: block; }
+#debtMic { align-self: flex-start; flex: none; }
+#debtClose { white-space: nowrap; }
+
+/* Bank loan file */
+.bank-checks { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.bank-checks li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; }
+.bank-checks small { grid-column: 2; color: var(--muted); }
+.bank-estimate { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.print-only { display: none; }
+@media print {
+  body > *:not(#bankDialog) { display: none !important; }
+  #bankDialog { position: static; display: block; border: 0; width: auto; max-width: none; box-shadow: none; }
+  #bankDialog::backdrop { display: none; }
+  .print-only { display: block; }
+  .no-print { display: none !important; }
+}
+
+/* Offline */
+.net-pill { background: var(--warn-soft); color: var(--warn); border-color: transparent; font-weight: 600; }
+.offline-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.offline-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+
+/* Beyond the register: tool cards on the ledger page */
+.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+.tool { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.tool h3 { margin: 0; font-size: 17px; }
+.tool p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
+.tool-row { display: flex; gap: 8px; }
+.tool-row select { flex: 1; min-width: 0; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
+.tool .btn { align-self: flex-start; }
+@media (max-width: 860px) { .tools { grid-template-columns: 1fr; } }
+
+.table-wrap { position: relative; }   /* keeps hidden header labels inside the scroll box */

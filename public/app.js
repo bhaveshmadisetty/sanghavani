@@ -4,7 +4,7 @@
 import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, asksExpectedCash, asksRepeat, formatINR, FIELDS, unclearMember } from './parser.js';
 import { newMeeting, preview, commitEntry, correctEntry, totals, closeMeeting, finalSeal, shortSeal, verifyChain, toCSV, summaryText, cashBreakdown, paymentTotal, expectedCount } from './ledger.js';
 import { line, readback, fieldLabel } from './i18n.js';
-import { listen, speak, stopSpeaking, capabilities, browserVoiceFor, aiRequest } from './speech.js';
+import { listen, speak, stopSpeaking, capabilities, browserVoiceFor, aiRequest, setPreferLocal, offlineSpeechStatus, prepareOfflineSpeech } from './speech.js';
 import { SEED_GROUPS, DEMO_SCRIPTS, seedHistory, showcaseGroup, showcaseScript } from './data.js';
 import { rulesOf, dueTotal, loanLimit, meetingsOf, usualEntry, entryChecks, memberFlags, groupFlags, groupHealth, DEFAULT_RULES } from './insights.js';
 import { answerQuestion, dontKnow, isQuestion, ledgerContext, CHECK_LABEL } from './assistant.js';
@@ -12,7 +12,22 @@ import { toTanglish, hasTamil } from './translit.js';
 import { LANG_NAME, SPEECH_LOCALE, BULBUL_LANGS } from './languages.js';
 import { startDemoAudio, stopDemoAudio, speakDemoLine } from './demo-audio/player.js';
 import { initPageLanguage } from './ui-text.js';
+import { passbookLine, passbookText } from './passbook.js';
+import { bankFile, bankFileSummary } from './bankfile.js';
+import { parseOutsideLoans, debtCheck, debtSummary, kindLabel } from './debt.js';
+import { createGroupKey, keyFingerprint, passportRecord, signPassport, verifyUrl } from './passport.js';
 initPageLanguage();
+
+// ---------- offline ----------
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* works online without it */ });
+function renderNet() {
+  const off = navigator.onLine === false;
+  document.getElementById('netPill').hidden = !off;
+  if (!off) setPreferLocal(false);
+}
+addEventListener('online', renderNet);
+addEventListener('offline', renderNet);
+renderNet();
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -181,6 +196,12 @@ async function startListening() {
     $('interim').textContent = '';
     if (['no-speech', 'silent-input'].includes(e.code)) return recoverEmptyRecording(e.message);
     notice(e.message);
+    // No internet for Chrome speech, a blocked or missing mic: carry on by typing the same words.
+    if (e.code === 'network') setPreferLocal(true);   // the next tap tries on-device speech
+    if (['network', 'not-allowed', 'audio-capture', 'unsupported', 'service-not-allowed', 'language-not-supported'].includes(e.code)) {
+      notice('You can keep going: type the same words below. The read-back and seal work the same way.');
+      $('typeInput').focus();
+    }
   }
 }
 
@@ -338,6 +359,22 @@ async function onEntry(text, meaning) {
   const hasFields = Object.keys(fields).length > 0;
   const edit = meaning ? meaning.intent === 'edit' : r.memberId && S.meeting.entries[r.memberId] && hasFields;
   const question = meaning ? meaning.intent === 'question' : isQuestion(text);
+  // "Meena ko 5000 ka loan chahiye": a loan request is answered from the lending rules, never booked.
+  if (!meaning && r.request && !hasFields) {
+    await answer(text, { self: member(r.memberId || S.currentId) });
+    return ask(S.pending ? entryBack() : line(lang(), 'ask', nameOf(member(S.currentId))));
+  }
+  // "Meena is absent" / "Meena aayi nahi" during the payment round: mark her absent and move on.
+  if (!meaning && r.absent && !S.meeting.entries[r.memberId || S.currentId]) {
+    const id = r.memberId || S.currentId;
+    S.meeting.attendance[id] = 'absent';
+    S.drafts.delete(id);
+    if (S.pending?.memberId === id) S.pending = null;
+    render();
+    await say(line(lang(), 'markedAbsent', nameOf(member(id))));
+    if (!inMeeting()) return;
+    return nextMember();
+  }
   if (!meaning && !fromRules && r.assumed && r.unparsed.length && !r.confirm &&
     r.unparsed.some(word => !['rupees','rs','रुपये','रुपए','ரூபாய்'].includes(word))) return clarifyPayment();
   if (!meaning && (r.leftover.length || /\b(?:more|additional|extra|upi|digital|change|owe|tomorrow)\b|और जोड़|ज़्यादा जोड़|यूपीआई|कल दूँ|சில்லறை|கூடுதலாக/i.test(text))) return clarifyPayment();
@@ -953,9 +990,15 @@ function renderGroup() {
   $('memberRows').innerHTML = g.members.map(m => {
     const mf = memberFlags(m, g, ms);
     return `<tr><td><b>${esc(m.name)}</b> <small>${esc(show(m.native))}</small>${mf.length ? ' <span class="warn-dot" title="Has reminders">●</span>' : ''}</td>
-      <td>${formatINR(m.savings)}</td><td>${formatINR(m.loan)}</td><td>${formatINR(loanLimit(m, g))}</td><td>${formatINR(dueTotal(m, g))}</td></tr>`;
-  }).join('') || '<tr><td colspan="5" class="muted">No members. Use “Edit group” to add them.</td></tr>';
+      <td>${formatINR(m.savings)}</td><td>${formatINR(m.loan)}</td><td>${formatINR(loanLimit(m, g))}</td><td>${formatINR(dueTotal(m, g))}</td>
+      <td><button class="link" data-passport="${esc(m.id)}" type="button">Passport</button>
+        <button class="link" data-debt="${esc(m.id)}" type="button">Debt check</button>${m.debtSignal ? ` <span class="sig-dot ${esc(m.debtSignal.signal)}" title="Debt check colour she shared on ${esc(m.debtSignal.date)}"></span>` : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">No members. Use “Edit group” to add them.</td></tr>';
   $('rulesNote').textContent = `Group rules: fixed savings ${formatINR(r.fixedSavings)} a meeting · interest ${r.interestRate}% a month on the loan · new loans up to ${r.loanRatio}× savings minus the loan outstanding. “Due next” is savings plus interest.`;
+
+  $('keyNote').textContent = g.signingKey
+    ? `Group signing key ${keyFingerprint(g.signingKey.publicKey)}: credit passports signed by this group show this key. It is saved in the backup file.`
+    : 'A signing key for credit passports is created on this device when the first passport is issued.';
 
   const hist = store.history.filter(x => x.groupId === g.id);
   $('pastList').innerHTML = hist.length ? hist.map(x => {
@@ -967,6 +1010,14 @@ function renderGroup() {
   }).join('')
     : '<li class="muted">No meetings yet. Tap “Start meeting”.</li>';
   $('verifyBtn').hidden = !hist.length;
+  for (const id of ['toolPassMember', 'toolDebtMember']) {
+    const keep = $(id).value;
+    $(id).replaceChildren(...g.members.map(m => new Option(`${m.name}${m.native ? ' · ' + show(m.native) : ''}`, m.id)));
+    if (g.members.some(m => m.id === keep)) $(id).value = keep;
+  }
+  $('toolBank').disabled = !hist.length;
+  $('toolBank').title = hist.length ? '' : 'Hold a meeting first: the bank file is built from sealed meetings.';
+  $('bankBtn').hidden = !hist.length;
   $('verifyResult').hidden = true;
 
   $('askHint').textContent = `Ask by voice in ${LANG_NAME[g.lang]} or type. Answers come from these books${server.localAI ? '; local AI answers questions on this computer' : sarvamReady() ? '; Sarvam AI helps with questions the rules do not cover' : ''}.`;
@@ -983,6 +1034,24 @@ function renderDone() {
   const text = show(summaryText(S.group, S.meeting));
   $('summary').textContent = text;
   $('waBtn').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  // S.group still holds the balances from before this meeting; the passbook applies her entry.
+  const z = shortSeal(seal);
+  $('passbookList').innerHTML = S.group.members.map(m => {
+    const pb = passbookLine(m, S.group, S.meeting, lang(), z);
+    const wa = `https://wa.me/?text=${encodeURIComponent(show(passbookText(m, S.group, S.meeting, lang(), z)))}`;
+    return `<li><b>${esc(m.name)} <small>${esc(show(m.native))}</small></b>
+      <span class="row"><button class="btn" data-hear="${esc(m.id)}" type="button">▶ Hear</button>
+      <a class="btn ghost" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a></span>
+      <p lang="${esc(pb.lang)}">${esc(show(pb.say))}</p></li>`;
+  }).join('');
+}
+
+/** Play one member's passbook line in the meeting language. */
+async function hearPassbook(memberId) {
+  const m = S.group?.members.find(x => x.id === memberId);
+  if (!m || S.phase !== 'done') return;
+  const pb = passbookLine(m, S.group, S.meeting, lang(), shortSeal(finalSeal(S.meeting)));
+  await speak(pb.say, pb.lang, { engine: engine(), key: tabKey(), sarvamReady: sarvamReady(), rate: settings.rate });
 }
 
 function download(name, text, type) {
@@ -1013,6 +1082,151 @@ function showPast(meetingId) {
   $('pastSummary').textContent = text;
   $('pastWa').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
   $('pastDialog').showModal();
+}
+
+// ---------- credit passport ----------
+const isLocalHost = host => host === 'localhost' || host === '[::1]' || host === '0.0.0.0' || host.startsWith('127.');
+const publicBase = () => settings.publicUrl || new URL('.', location.href).href;
+
+async function showPassport(memberId) {
+  const g = groupById(S.viewId);
+  const m = g?.members.find(x => x.id === memberId);
+  if (!m) return;
+  $('ppTitle').textContent = `Credit passport · ${m.name}${m.native ? ' · ' + show(m.native) : ''}`;
+  $('ppError').hidden = true;
+  $('ppQr').innerHTML = ''; $('ppFacts').innerHTML = '';
+  $('passportDialog').showModal();
+  try {
+    if (!g.signingKey) { g.signingKey = await createGroupKey(); saveStore(); renderGroup(); }
+    const r = passportRecord(m, g, meetingsOf(store.history, g.id));
+    const url = verifyUrl(publicBase(), await signPassport(r, g.signingKey));
+    if (typeof qrcode === 'function') {
+      const qr = qrcode(0, 'L'); qr.addData(url); qr.make();
+      $('ppQr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    }
+    const facts = [['Savings', formatINR(r.s)], ['Loan outstanding', formatINR(r.l)], ['Meetings attended', `${r.a} of ${r.h}`],
+      ['Saved at', `${r.sv} of ${r.h} meetings`], ['Repaid', `${formatINR(r.r)} at ${r.p} meetings`],
+      ['Last seal', r.z || '—'], ['Group key', keyFingerprint(g.signingKey.publicKey)]];
+    $('ppFacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd${/seal|key/i.test(k) ? ' class="pp-key"' : ''}>${esc(v)}</dd>`).join('');
+    $('ppOpen').href = url;
+    $('ppWa').href = `https://wa.me/?text=${encodeURIComponent(`${m.name}: Sanghavani credit passport, signed by ${g.name}. Check it here: ${url}`)}`;
+    $('ppLocal').hidden = !isLocalHost(new URL(publicBase()).hostname);
+  } catch (e) {
+    $('ppError').textContent = e.message;
+    $('ppError').hidden = false;
+  }
+}
+
+// ---------- bank loan file ----------
+const BANK_DOT = { green: '🟢', amber: '🟡', red: '🔴' };
+let bankShown = null;
+
+function openBankFile() {
+  const g = groupById(S.viewId);
+  if (!g) return;
+  const ms = meetingsOf(store.history, g.id);
+  const f = bankFile(g, ms);
+  bankShown = { g, f };
+  $('bankTitle').textContent = `Bank loan file · ${g.name}`;
+  $('bankChecks').innerHTML = f.checks.map(c => `<li><span aria-label="${c.status}">${BANK_DOT[c.status]}</span><b>${esc(c.label)}</b><small>${esc(c.detail)}</small></li>`).join('');
+  $('bankEstimate').innerHTML = `<b>${f.greens} of ${f.checks.length} checks green.</b> Estimated first-year bank loan: <b>about ${formatINR(f.estimate)}</b>
+    (${formatINR(f.corpus)} saved × ${f.multiple}, capped at ${formatINR(f.cap)}: one bank’s published norm; check with the branch).
+    ${f.ready ? 'The group looks ready to apply.' : 'Fix the amber and red items first.'}`;
+  $('bankMembers').innerHTML = '<thead><tr><th>Member</th><th class="num">Savings</th><th class="num">Loan</th><th class="num">Meetings attended</th></tr></thead><tbody>' +
+    g.members.map(m => `<tr><td>${esc(m.name)} ${esc(show(m.native || ''))}</td><td class="num">${formatINR(m.savings)}</td><td class="num">${formatINR(m.loan)}</td>
+      <td class="num">${ms.filter(x => x.attendance[m.id] === 'present').length} of ${ms.length}</td></tr>`).join('') + '</tbody>';
+  $('bankSeal').textContent = `Last meeting seal ${f.lastSeal || '—'}${g.signingKey ? ` · group signing key ${keyFingerprint(g.signingKey.publicKey)}` : ''} · prepared ${new Date().toISOString().slice(0, 10)} with Sanghavani`;
+  $('bankDialog').showModal();
+}
+
+// ---------- Karz Kavach: private debt check ----------
+const DEBT_HINT = {
+  ta: 'For example: “Asirvad la 30 ஆயிரம், வாரம் 600, 1 வருஷம். வட்டிக்காரன் கிட்ட 10 ஆயிரம், மாசம் 500 வட்டி”',
+  hi: 'For example: “Bandhan se 40 hazaar, hafte ka 500, do saal. Sahukar se 5000, 5 rupaye sekda mahina. Kamai 8000 mahina”',
+  en: 'For example: “Ujjivan 25000, 1200 monthly for 24 months. Moneylender 3000, 300 interest a month. Income 9000 a month”'
+};
+const DEBT_REASON = {
+  manyLenders: 'Loans from 3 or more lenders: often a sign of borrowing to repay.',
+  overHalfIncome: 'Repayments are more than half her monthly income. RBI caps microfinance repayments at 50% of household income.',
+  twoLenders: 'Loans from 2 lenders outside the group.',
+  costly: 'At least one loan costs more than 36% a year.',
+  highShare: 'Repayments are more than a third of her income.',
+  needTenure: 'Say how long the instalment loan runs (for example “2 years”) to work out its yearly cost.'
+};
+const SIGNAL_LABEL = { green: 'Green: manageable', amber: 'Amber: be careful before a new loan', red: 'Red: heavy load, talk before any new loan' };
+const PERIOD_WORD = { week: 'a week', month: 'a month', day: 'a day' };
+let debt = null;   // { memberId, check, listening } while the dialog is open; cleared on close
+
+function openDebt(memberId) {
+  const g = groupById(S.viewId);
+  const m = g?.members.find(x => x.id === memberId);
+  if (!m) return;
+  debt = { memberId, check: null, listening: null };
+  $('debtTitle').textContent = `Karz Kavach · private debt check · ${m.name}`;
+  $('debtInput').value = '';
+  $('debtHint').textContent = DEBT_HINT[g.lang] || DEBT_HINT.en;
+  $('debtResult').innerHTML = '';
+  $('debtHear').hidden = $('debtShare').hidden = true;
+  $('debtDialog').showModal();
+}
+
+function runDebt() {
+  const g = groupById(S.viewId);
+  const m = g?.members.find(x => x.id === debt?.memberId);
+  if (!m) return;
+  const text = $('debtInput').value.trim();
+  if (!text) return;
+  const c = debtCheck(parseOutsideLoans(text, g.lang), m, g);
+  debt.check = c;
+  if (!c.loans.length) {
+    $('debtResult').innerHTML = '<p class="flag">No loan amounts heard. Name the lender and the amount, for example “Bandhan 20000, 500 a week”.</p>';
+    $('debtHear').hidden = $('debtShare').hidden = true;
+    return;
+  }
+  const pays = l => l.instalment ? `${formatINR(l.instalment)} ${PERIOD_WORD[l.period] || ''}`
+    : l.interest ? `${formatINR(l.interest)} interest ${PERIOD_WORD[l.period] || ''}`
+    : l.ratePct != null ? `${l.ratePct}% ${l.ratePeriod === 'year' ? 'a year' : PERIOD_WORD[l.ratePeriod] || ''}` : '—';
+  const who = l => `${esc(l.lender && /^[a-z]/.test(l.lender) ? l.lender[0].toUpperCase() + l.lender.slice(1) : show(l.lender || ''))} <small class="muted">${esc(kindLabel(l.kind))}</small>`;
+  const rows = c.loans.map(l => `<tr><td>${who(l)}</td><td class="num">${l.principal ? formatINR(l.principal) : '—'}</td>
+    <td class="num">${esc(pays(l))}</td><td class="num">${l.cost.yearlyRate != null ? `<b>${l.cost.yearlyRate}%</b>` : '<small>say how long</small>'}</td></tr>`).join('');
+  $('debtResult').innerHTML = `<div class="debt-signal ${c.signal}"><span class="sig-dot ${c.signal}"></span>${SIGNAL_LABEL[c.signal]}</div>
+    <table class="debt-table"><thead><tr><th>Lender</th><th class="num">Borrowed</th><th class="num">She pays</th><th class="num">Yearly cost</th></tr></thead><tbody>${rows}</tbody></table>
+    <p>Outside the group she pays about <b>${formatINR(c.monthlyOut)} a month</b>${c.income ? `: ${Math.round(c.share * 100)}% of her ${formatINR(c.income)} income` : ''}. The group charges <b>${c.groupRate}% a year</b>.</p>
+    ${c.swap ? `<p class="debt-swap">Way out: the group lends her <b>${formatINR(c.swap.amount)}</b> (her limit is ${formatINR(c.canLend)}) to ${c.swap.full ? 'close' : 'pay down'} the ${esc(kindLabel(c.swap.loan.kind))} loan at ${c.swap.loan.cost.yearlyRate}%. She saves about <b>${formatINR(c.swap.saving)} a month</b>.</p>` : ''}
+    ${!c.swap && c.dearest ? `<p class="note">The ${esc(kindLabel(c.dearest.kind))} loan at ${c.dearest.cost.yearlyRate}% is the one to close first, but the group cannot lend her more until her group loan comes down (limit ${formatINR(c.canLend)}).</p>` : ''}
+    ${c.reasons.length ? `<ul class="debt-reasons">${c.reasons.map(r => `<li>${esc(DEBT_REASON[r])}</li>`).join('')}</ul>` : ''}`;
+  $('debtHear').hidden = $('debtShare').hidden = false;
+  $('debtShare').textContent = 'Share only the colour with the group';
+}
+
+async function debtByVoice() {
+  if (debt?.listening) { debt.listening.stop(); return; }
+  const g = groupById(S.viewId);
+  if (!debt || !g) return;
+  let handle;
+  try { handle = listen(engine(), g.lang, { key: tabKey(), onInterim: t => { $('debtInput').value = t; } }); }
+  catch (e) { $('debtResult').innerHTML = `<p class="flag">${esc(e.message)}</p>`; return; }
+  debt.listening = handle;
+  $('debtMic').setAttribute('aria-pressed', 'true');
+  try {
+    const { text } = await handle.promise;
+    if (debt?.listening !== handle) return;
+    $('debtInput').value = text;
+    if (text.trim()) runDebt();
+  } catch (e) { if (debt?.listening === handle) $('debtResult').innerHTML = `<p class="flag">${esc(e.message)}</p>`; }
+  finally {
+    if (debt?.listening === handle) debt.listening = null;
+    $('debtMic').setAttribute('aria-pressed', 'false');
+  }
+}
+
+function closeDebt() {
+  debt?.listening?.stop();
+  stopSpeaking();
+  debt = null;
+  $('debtInput').value = '';
+  $('debtResult').innerHTML = '';
+  $('debtDialog').close();
 }
 
 // ---------- group editor ----------
@@ -1147,11 +1361,27 @@ async function importBackup(file) {
 }
 
 // ---------- settings ----------
+const OFFLINE_STATUS = { available: 'ready offline ✓', downloadable: 'not downloaded', downloading: 'downloading…', unavailable: 'not offered by this browser: type when offline' };
+async function renderOfflineSpeech() {
+  const langs = ['ta', 'hi', 'en'];
+  const status = await Promise.all(langs.map(offlineSpeechStatus));
+  $('offlineList').innerHTML = langs.map((l, i) => `<li><span>${esc(LANG_NAME[l])} speech: <b>${esc(OFFLINE_STATUS[status[i]] || status[i])}</b></span>
+    ${status[i] === 'downloadable' ? `<button class="btn" type="button" data-offline="${l}">Download</button>` : ''}</li>`).join('');
+}
+async function downloadOfflineSpeech(l) {
+  const btn = document.querySelector(`[data-offline="${l}"]`);
+  if (btn) { btn.disabled = true; btn.textContent = 'Downloading…'; }
+  await prepareOfflineSpeech(l);
+  renderOfflineSpeech();
+}
+
 function openSettings() {
+  $('offlineList').innerHTML = '<li><button class="btn" type="button" data-offline-check="1">Check offline speech</button></li>';
   const f = $('settings').querySelector('form');
   f.engine.value = settings.engine;
   $('keyInput').value = tabKey();
   $('rateInput').value = settings.rate;
+  $('publicUrlInput').value = settings.publicUrl || '';
   $('keyStatus').textContent = !server.reachable ? 'App server not reachable: Sarvam is unavailable.'
     : server.sarvam ? 'A Sarvam key is set on the server: Sarvam voice and AI answers are on.'
     : 'No Sarvam key on the server. Chrome built-in speech and the built-in rules are used unless you add a key here.';
@@ -1162,6 +1392,8 @@ function saveSettingsForm() {
   const f = $('settings').querySelector('form');
   settings.engine = f.engine.value;
   settings.rate = Number($('rateInput').value);
+  const publicUrl = $('publicUrlInput').value.trim();
+  settings.publicUrl = publicUrl.startsWith('https://') || publicUrl.startsWith('http://') ? publicUrl : '';
   setTabKey($('keyInput').value.trim());
   saveSettings();
   render();
@@ -1176,6 +1408,11 @@ document.addEventListener('click', e => {
   if (t.dataset.start) startMeeting(t.dataset.start);
   if (t.dataset.demo) startMeeting(t.dataset.demo, { demo: true });
   if (t.dataset.past) showPast(t.dataset.past);
+  if (t.dataset.passport) showPassport(t.dataset.passport);
+  if (t.dataset.hear) hearPassbook(t.dataset.hear);
+  if (t.dataset.debt) openDebt(t.dataset.debt);
+  if (t.dataset.offline) downloadOfflineSpeech(t.dataset.offline);
+  if (t.dataset.offlineCheck) renderOfflineSpeech();
   if (t.dataset.q) askFromView(t.dataset.q);
   if (t.dataset.voice) voiceName(t.dataset.voice);
   if (t.dataset.remove) { readMemberEditor(); editing.members = editing.members.filter(m => m.id !== t.dataset.remove); renderMemberEditor(); }
@@ -1263,6 +1500,37 @@ $('deleteGroupBtn').addEventListener('click', deleteGroup);
 $('csvBtn').addEventListener('click', () => download(`${S.group.id}-${S.meeting.date}.csv`, '﻿' + toCSV(S.group, S.meeting), 'text/csv;charset=utf-8'));
 $('pastCsv').addEventListener('click', () => pastShown && download(`${pastShown.g.id}-${pastShown.m.date}.csv`, '﻿' + toCSV(pastShown.g, pastShown.m), 'text/csv;charset=utf-8'));
 $('pastClose').addEventListener('click', () => $('pastDialog').close());
+$('ppClose').addEventListener('click', () => $('passportDialog').close());
+$('bankBtn').addEventListener('click', openBankFile);
+$('toolBank').addEventListener('click', openBankFile);
+$('toolPass').addEventListener('click', () => $('toolPassMember').value && showPassport($('toolPassMember').value));
+$('toolDebt').addEventListener('click', () => $('toolDebtMember').value && openDebt($('toolDebtMember').value));
+$('bankClose').addEventListener('click', () => { stopSpeaking(); $('bankDialog').close(); });
+$('bankPrint').addEventListener('click', () => window.print());
+$('bankHear').addEventListener('click', () => {
+  if (!bankShown) return;
+  const sum = bankFileSummary(bankShown.f, bankShown.g.lang);
+  speak(sum.say, sum.lang, { engine: engine(), key: tabKey(), sarvamReady: sarvamReady(), rate: settings.rate });
+});
+$('debtForm').addEventListener('submit', e => { e.preventDefault(); runDebt(); });
+$('debtMic').addEventListener('click', debtByVoice);
+$('debtClose').addEventListener('click', closeDebt);
+$('debtDialog').addEventListener('cancel', e => { e.preventDefault(); closeDebt(); });
+$('debtHear').addEventListener('click', () => {
+  if (!debt?.check) return;
+  const sum = debtSummary(debt.check, groupById(S.viewId)?.lang);
+  speak(sum.say, sum.lang, { engine: engine(), key: tabKey(), sarvamReady: sarvamReady(), rate: settings.rate });
+});
+$('debtShare').addEventListener('click', () => {
+  const g = groupById(S.viewId);
+  const m = g?.members.find(x => x.id === debt?.memberId);
+  if (!m || !debt.check) return;
+  // Only the colour and the date leave this dialog: no lender, amount or income is kept.
+  m.debtSignal = { signal: debt.check.signal, date: new Date().toISOString().slice(0, 10) };
+  saveStore();
+  renderGroup();
+  $('debtShare').textContent = 'Colour shared ✓';
+});
 $('engineBtn').addEventListener('click', openSettings);
 $('scriptBtn').addEventListener('click', () => {
   settings.tanglish = !settings.tanglish;

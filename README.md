@@ -33,6 +33,15 @@ All of this runs without a key:
 - **Reminders:** members absent from two meetings in a row, borrowers who paid no instalment in their last two meetings, and members who saved less than the fixed amount.
 - **Panchasutra health score:** the five DAY-NRLM norms, checked against the books. They are regular meetings, regular savings, internal lending, timely repayment and up-to-date books (sealed meeting and cash matched).
 
+## Beyond the register: credit, debt safety and her own record
+
+Also key-free, and computed by rules:
+
+- **Voice passbook:** when the meeting closes, every member gets her own line in the meeting language: what she paid today, her total savings, the loan left, what is due next and the meeting seal. Tap ▶ to hear it, or send it to her WhatsApp.
+- **Signed credit passport:** each member's record (savings, loan, meetings attended, meetings she saved at, repaid amount, last meeting seal) is signed with the group's own ECDSA P-256 key, made on the device with WebCrypto. A QR opens `verify.html`, which checks the signature on the phone. The record travels in the URL fragment, so no server receives it. Change any number and the check shows **Not genuine**; the page has a *Try to fake it* button to show this. Tampered books cannot issue a passport at all. The group key's fingerprint is shown on the ledger, so a bank can match it to the group.
+- **Karz Kavach (private debt check):** a member speaks her loans from outside the group, for example *"Bandhan se 40 hazaar, hafte ka 500, do saal. Sahukar se 5000, 5 rupaye sekda mahina"*. The rules work out each loan's yearly cost (by the instalment formula, or from "₹5 per hundred a month"), what she pays out each month and how much a group loan would save her. They also give a green, amber or red signal. Red is used only for 3 or more lenders, or repayments above half her income (RBI's 2022 microfinance framework caps repayments at 50% of household income). Nothing is read aloud or saved. The group sees only the colour, and only if she chooses to share it.
+- **Off-script speech:** "Meena ko 5000 ka loan chahiye" is answered with her loan limit instead of being booked as a repayment. "Paid back", "vapas", "same as last time", "pichli baar jitna" and "Meena is absent" are understood mid-meeting.
+
 With a Sarvam key, the rules still answer first. **Sarvam-105B** is used only as a fallback:
 
 - `/api/ask` answers questions the rules don't cover, from a bounded summary of this group's books. The model is told never to invent numbers.
@@ -94,9 +103,12 @@ Set `LOCAL_MODEL_URL=http://127.0.0.1:18181` in the app's `.env` and start Sangh
 ## Tests
 
 ```bash
-npm test               # 31 unit and server tests: numbers, entries, insights, questions, seal chain, exports, Sarvam proxy and AI routes
+npm test               # 65 unit and server tests: numbers, entries, off-script speech, insights, questions, seal chain, passport signing, debt check, passbook, exports, Sarvam proxy and AI routes
 npm run test:browser   # real Chromium: Tamil demo meeting, ledger page and a question, a new group with a typed meeting, a Hindi meeting and the ledger on a phone
+npm run test:features  # real Chromium: passport QR and signing key, verify page (genuine, faked, Hindi), Karz Kavach storing only the colour, voice passbook
 ```
+
+`public/vendor/qrcode.js` is [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 by Kazuhiko Arase, MIT licence (notice kept in the file), vendored so QR codes work offline.
 
 ## Limits (honest)
 
@@ -105,3 +117,5 @@ npm run test:browser   # real Chromium: Tamil demo meeting, ledger page and a qu
 - Group rules (1% a month, a loan limit of 2× savings) are editable defaults, not NRLM-mandated values.
 - The Sarvam path (speech and the LLM fallback) is covered by tests against a simulated API. It has not been run against the real service in this repository's tests.
 - Recognition accuracy for rural speech in noisy meetings has not been measured.
+- The credit passport proves the numbers match what the group's key signed. It does not prove the group recorded the truth, and no bank accepts it yet. The signing key lives in the browser and the backup file; losing both means a new key.
+- Karz Kavach shows a yearly cost only when the tenure or rate is said. It does not guess, and its thresholds are guidance, not credit advice.

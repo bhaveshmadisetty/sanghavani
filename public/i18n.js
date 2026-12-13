@@ -12,6 +12,7 @@ const RS = { ta: 'ரூபாய்', hi: 'रुपये', en: 'rupees' };
 const LINES = {
   ta: {
     whichMember: () => 'யாருடைய பதிவை மாற்ற வேண்டும்? உறுப்பினரின் பெயரையும் சரியான தொகையையும் சொல்லுங்கள்.',
+    markedAbsent: n => `${n} இன்று வரவில்லை என்று பதிவு செய்தேன்.`,
     memberAbsent: n => `${n} வராதவர் என்று பதிவாகியுள்ளது. வந்த உறுப்பினரின் பெயரைச் சொல்லுங்கள்.`,
     askCorrection: n => `${n} பதிவில் எந்தத் தொகையை மாற்ற வேண்டும்?`,
     review: () => 'அனைவரின் பதிவுகளையும் எண்ணிய பணத்தையும் சரிபாருங்கள். மாற்ற வேண்டுமெனில் உறுப்பினரின் பெயரைச் சொல்லுங்கள் அல்லது தொடுங்கள். அனைத்தும் சரி என்றால் ஆம் என்று சொல்லி கூட்டத்தை முடிக்கவும்.',
@@ -53,6 +54,7 @@ const LINES = {
   },
   hi: {
     whichMember: () => 'किस सदस्य की एंट्री बदलनी है? नाम और सही रकम बताइए।',
+    markedAbsent: n => `${n} को आज अनुपस्थित दर्ज किया।`,
     memberAbsent: n => `${n} अनुपस्थित दर्ज हैं। उपस्थित सदस्य का नाम बताइए।`,
     askCorrection: n => `${n} की एंट्री में कौन सी रकम बदलनी है?`,
     review: () => 'सभी सदस्यों की एंट्री और गिनी हुई नकदी देख लें। बदलाव के लिए सदस्य का नाम बोलें या उस पर टैप करें। सब सही है तो बैठक बंद करने के लिए हाँ कहें।',
@@ -94,6 +96,7 @@ const LINES = {
   },
   en: {
     whichMember: () => 'Whose entry should change? Say the member’s name and corrected amount.',
+    markedAbsent: n => `Marked ${n} absent today.`,
     memberAbsent: n => `${n} is marked absent. Please name a present member.`,
     askCorrection: n => `Which amount should change in ${n}’s entry?`,
     review: () => 'Check everyone’s entries and the counted cash. Say or tap a member’s name to make a correction. If everything is correct, say yes to close the meeting.',

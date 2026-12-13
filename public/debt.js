@@ -1,0 +1,221 @@
+// Karz Kavach (debt shield): a member privately speaks her loans from outside the group
+// ("Asirvad la 30 ஆயிரம், வாரம் 600. வட்டிக்காரன் கிட்ட 10 ஆயிரம், மாசம் 500 வட்டி").
+// The rules work out what each loan really costs a year, what she pays out a month, and
+// how much she would save if the group lent her the money to close the costliest one.
+// Nothing here stores or sends anything: the result lives on screen until it is closed.
+// Pure ES module, shared by the browser and the Node tests. No network, no keys.
+import { tokenize, readNumber } from './parser.js';
+import { rulesOf, loanLimit } from './insights.js';
+
+const has = (t, list) => list.some(w => t === w || (/[^\x00-\x7f]/.test(w) && w.length >= 3 && t.startsWith(w)));
+
+const LENDERS = {
+  mfi: ['asirvad', 'asirvadh', 'ashirvad', 'aashirvad', 'bandhan', 'ujjivan', 'spandana', 'satin', 'fusion', 'annapurna', 'muthoot',
+    'grameen', 'svatantra', 'belstar', 'creditaccess', 'arohan', 'sonata', 'equitas', 'midland', 'microfinance', 'finance', 'mfi',
+    'ஆசிர்வாத்', 'பந்தன்', 'உஜ்ஜீவன்', 'பைனான்ஸ்', 'ஃபைனான்ஸ்', 'फाइनेंस', 'फायनेंस', 'बंधन', 'उज्जीवन', 'आशीर्वाद', 'माइक्रोफाइनेंस'],
+  moneylender: ['moneylender', 'lender', 'vattikaran', 'vattikkaran', 'vattikarar', 'sahukar', 'saahukar', 'sahukaar', 'mahajan', 'seth', 'sethji',
+    'வட்டிக்காரன்', 'வட்டிக்காரர்', 'வட்டிக்கார', 'கந்துவட்டி', 'kanduvatti', 'साहूकार', 'महाजन', 'सेठ', 'सूदखोर'],
+  bank: ['bank', 'வங்கி', 'பேங்க்', 'बैंक'],
+  gold: ['gold', 'nagai', 'நகை', 'gehna', 'gahna', 'गहना', 'sona', 'सोना'],
+  informal: ['relative', 'relatives', 'friend', 'neighbour', 'neighbor', 'rishtedar', 'padosi', 'sondham', 'sondhakaarar',
+    'சொந்தம்', 'சொந்தக்காரர்', 'நண்பர்', 'रिश्तेदार', 'पड़ोसी', 'दोस्त']
+};
+const PERIOD = {
+  week: ['week', 'weeks', 'weekly', 'vaaram', 'varam', 'vaarathukku', 'வாரம்', 'வாரத்துக்கு', 'வாரா', 'hafta', 'hafte', 'हफ्ता', 'हफ्ते', 'हफ़्ता', 'हफ़्ते', 'साप्ताहिक'],
+  month: ['month', 'months', 'monthly', 'maasam', 'masam', 'maadham', 'மாசம்', 'மாதம்', 'மாசத்துக்கு', 'மாதத்துக்கு', 'mahina', 'mahine', 'महीना', 'महीने', 'मासिक'],
+  day: ['day', 'days', 'daily', 'dinam', 'thinamum', 'தினம்', 'தினமும்', 'நாள்', 'roz', 'rozana', 'रोज़', 'रोज', 'दिन', 'रोजाना']
+};
+const PER_YEAR = { week: 52, month: 12, day: 365 };
+const YEARS = ['year', 'years', 'varusham', 'varudam', 'வருஷம்', 'வருடம்', 'saal', 'sal', 'varsh', 'साल', 'वर्ष'];
+const INTEREST = ['interest', 'vatti', 'vaddi', 'வட்டி', 'byaj', 'byaaj', 'ब्याज', 'sood', 'सूद'];
+const PER_HUNDRED = ['percent', 'sekda', 'saikda', 'sainkda', 'सैकड़ा', 'सैकडा', 'सेकड़ा', 'pratishat', 'प्रतिशत', 'nooruku', 'நூறுக்கு', 'சதவீதம்'];
+const INCOME = ['income', 'earn', 'earning', 'earnings', 'kamai', 'kamaai', 'aamdani', 'कमाई', 'आमदनी', 'आय', 'varumanam', 'sambalam', 'வருமானம்', 'சம்பளம்'];
+
+const periodOf = t => Object.keys(PERIOD).find(p => has(t, PERIOD[p]));
+const lenderOf = t => Object.keys(LENDERS).find(k => has(t, LENDERS[k]));
+
+/**
+ * Parse her spoken loans. Returns { loans: [{ lender, kind, principal, instalment, period,
+ * interest, ratePct, tenureMonths }], income } — only what was heard.
+ */
+export function parseOutsideLoans(text, lang = 'ta') {
+  const tokens = tokenize(String(text).replace(/%/g, ' percent '));
+  const segments = [];
+  let seg = null, income = null;
+  const fresh = (lender = null, kind = null) => ({ lender, kind, tokens: [] });
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (has(t, INCOME)) {
+      for (let j = i + 1; j < Math.min(tokens.length, i + 5); j++) {
+        const n = readNumber(tokens, j, lang);
+        if (n) { income = n.value; i = n.end - 1; break; }
+      }
+      continue;
+    }
+    const kind = lenderOf(t);
+    if (kind) {
+      // "Asirvad finance": a second lender word right after the first names the same lender.
+      if (seg && seg.kind && seg.tokens.length === 0) continue;
+      if (seg && !seg.kind) { seg.lender = t; seg.kind = kind; continue; }
+      seg = fresh(t, kind); segments.push(seg); continue;
+    }
+    if (!seg) { seg = fresh(); segments.push(seg); }
+    seg.tokens.push(t);
+  }
+  const loans = segments.map(s => readLoan(s, lang)).filter(l => l.principal || l.instalment || l.interest || l.ratePct);
+  return { loans, income };
+}
+
+function readLoan(seg, lang) {
+  const t = seg.tokens;
+  const loan = { lender: seg.lender, kind: seg.kind || 'other', principal: null, instalment: null, period: null, interest: null, ratePct: null, tenureMonths: null };
+  const near = (i, end, test) => [t[i - 1], t[i - 2], t[end], t[end + 1]].some(x => x && test(x));
+  const periodNear = (i, end) => [t[end], t[end + 1], t[i - 1], t[i - 2]].map(x => x && periodOf(x)).find(Boolean) || null;
+  const amounts = [];
+  for (let i = 0; i < t.length;) {
+    const n = readNumber(t, i, lang);
+    if (!n) { i++; continue; }
+    const v = n.value, end = n.end;
+    if (t[end] && has(t[end], PER_HUNDRED)) {
+      loan.ratePct = v; loan.ratePeriod = near(i, end + 1, x => has(x, YEARS)) ? 'year' : periodNear(i, end) || 'month';
+    } else if (t[end] && has(t[end], YEARS) && v <= 10) {
+      loan.tenureMonths = v * 12;
+    } else if (t[end] && periodOf(t[end]) && v <= 120 && !near(i, end, x => has(x, INTEREST))) {
+      // "52 vaaram", "12 mahine": a count of instalments when it is small; resolved after all amounts are read.
+      amounts.push({ v, tenure: { n: v, period: periodOf(t[end]) } });
+    } else if (near(i, end, x => has(x, INTEREST))) {
+      loan.interest = v; loan.period = periodNear(i, end) || 'month';
+    } else {
+      const p = periodNear(i, end);
+      amounts.push({ v, period: p });
+    }
+    i = end;
+  }
+  // The biggest plain amount is what she borrowed; an amount with a period is the instalment.
+  // A period word between two amounts ("30 ஆயிரம், வாரம் 600") touches both: the larger is the loan.
+  const plain = amounts.filter(a => !a.tenure && !a.period);
+  const periodic = amounts.filter(a => a.period && !a.tenure).sort((a, b) => a.v - b.v);
+  const tenures = amounts.filter(a => a.tenure);
+  if (plain.length) loan.principal = Math.max(...plain.map(a => a.v));
+  else if (periodic.length && (periodic.length > 1 || loan.interest != null || loan.ratePct != null)) loan.principal = periodic.pop().v;
+  if (periodic.length) { loan.instalment = periodic[0].v; loan.period = periodic[0].period; }
+  for (const a of tenures) {
+    if (loan.instalment || loan.interest) {
+      loan.tenureMonths = Math.round(a.tenure.n * 12 / PER_YEAR[a.tenure.period]);
+    } else if (!loan.principal || a.v > 120) loan.principal = Math.max(loan.principal || 0, a.v);
+    else { loan.instalment = a.v; loan.period = a.tenure.period; }
+  }
+  // "600 weekly" said with no principal but a larger plain amount elsewhere is already handled; a lone
+  // periodic amount larger than the plain one means the words came in the other order.
+  if (loan.principal && loan.instalment && loan.instalment > loan.principal) [loan.principal, loan.instalment] = [loan.instalment, loan.principal];
+  return loan;
+}
+
+/** Yearly cost in percent for an instalment loan, solving the instalment formula by bisection. */
+export function instalmentRate(principal, instalment, periods, perYear) {
+  if (!(principal > 0 && instalment > 0 && periods > 0) || instalment * periods <= principal) return instalment * periods === principal ? 0 : null;
+  const pv = r => instalment * (1 - (1 + r) ** -periods) / r;
+  let lo = 1e-9, hi = 1;
+  for (let k = 0; k < 100; k++) { const mid = (lo + hi) / 2; if (pv(mid) > principal) lo = mid; else hi = mid; }
+  return Math.round(((lo + hi) / 2) * perYear * 1000) / 10;
+}
+
+/** What one loan costs: { yearlyRate (percent or null), monthly (₹ paid out a month), basis }. */
+export function loanCost(loan) {
+  const perYear = PER_YEAR[loan.period] || 12;
+  if (loan.ratePct != null) {
+    const yearly = loan.ratePeriod === 'year' ? loan.ratePct : loan.ratePct * (PER_YEAR[loan.ratePeriod] || 12);
+    const monthly = loan.principal ? Math.round(loan.principal * yearly / 100 / 12) : null;
+    return { yearlyRate: yearly, monthly: loan.instalment ? Math.round(loan.instalment * perYear / 12) : monthly, basis: 'rate' };
+  }
+  if (loan.interest != null) {
+    const monthly = Math.round(loan.interest * perYear / 12);
+    return { yearlyRate: loan.principal ? Math.round(loan.interest * perYear / loan.principal * 1000) / 10 : null, monthly, basis: 'interest' };
+  }
+  if (loan.instalment != null) {
+    const monthly = Math.round(loan.instalment * perYear / 12);
+    const periods = loan.tenureMonths ? Math.round(loan.tenureMonths * perYear / 12) : null;
+    return { yearlyRate: periods && loan.principal ? instalmentRate(loan.principal, loan.instalment, periods, perYear) : null, monthly, basis: periods ? 'instalments' : 'needTenure' };
+  }
+  return { yearlyRate: null, monthly: null, basis: 'needInstalment' };
+}
+
+/**
+ * The private check. Returns { loans: [...with cost], monthlyOut, lenders, groupRate, canLend,
+ * swap: { loan, saving } | null, signal: 'green' | 'amber' | 'red', reasons: [key] }.
+ * The group sees only `signal`, and only if she agrees.
+ */
+export function debtCheck(parsed, member, group) {
+  const loans = parsed.loans.map(l => ({ ...l, cost: loanCost(l) }));
+  const monthlyOut = loans.reduce((s, l) => s + (l.cost.monthly || 0), 0);
+  const lenders = new Set(loans.map(l => l.lender || `${l.kind}-${loans.indexOf(l)}`)).size;
+  const groupRate = rulesOf(group).interestRate * 12;
+  const canLend = member ? loanLimit(member, group) : 0;
+  // Pay off the costliest loan dearer than the group's rate, in full or as far as her group limit goes.
+  // Only worth suggesting when the outside loan is clearly dearer: at least 10 points a year above the group.
+  const dearest = loans.filter(l => l.principal && l.cost.yearlyRate != null && l.cost.yearlyRate >= groupRate + 10)
+    .sort((a, b) => b.cost.yearlyRate - a.cost.yearlyRate)[0];
+  const amount = dearest ? Math.min(dearest.principal, canLend) : 0;
+  const swap = amount > 0 ? { loan: dearest, amount, full: amount === dearest.principal,
+    saving: Math.round(amount * (dearest.cost.yearlyRate - groupRate) / 100 / 12) } : null;
+  // Red only on the two documented over-indebtedness signs: many lenders, or repayments above half
+  // of household income (RBI's 2022 microfinance framework caps repayments at 50% of income).
+  const reasons = [];
+  const share = parsed.income ? monthlyOut / parsed.income : null;
+  const maxRate = Math.max(0, ...loans.map(l => l.cost.yearlyRate || 0));
+  if (lenders >= 3) reasons.push('manyLenders');
+  if (share != null && share > 0.5) reasons.push('overHalfIncome');
+  const red = reasons.length > 0;
+  if (lenders === 2) reasons.push('twoLenders');
+  if (maxRate > 36) reasons.push('costly');
+  if (share != null && share > 0.35 && share <= 0.5) reasons.push('highShare');
+  if (loans.some(l => l.cost.basis === 'needTenure')) reasons.push('needTenure');
+  const signal = red ? 'red' : reasons.some(r => ['twoLenders', 'costly', 'highShare'].includes(r)) ? 'amber' : 'green';
+  return { loans, monthlyOut, lenders, income: parsed.income, share, groupRate, canLend, swap, dearest: dearest || null, signal, reasons };
+}
+
+const KIND = {
+  en: { mfi: 'microfinance', moneylender: 'moneylender', bank: 'bank', gold: 'gold loan', informal: 'relative or friend', other: 'loan' },
+  hi: { mfi: 'माइक्रोफाइनेंस', moneylender: 'साहूकार', bank: 'बैंक', gold: 'गहना कर्ज़', informal: 'रिश्तेदार', other: 'कर्ज़' },
+  ta: { mfi: 'மைக்ரோஃபைனான்ஸ்', moneylender: 'வட்டிக்காரர்', bank: 'வங்கி', gold: 'நகைக் கடன்', informal: 'சொந்தம்', other: 'கடன்' }
+};
+export const kindLabel = (kind, lang = 'en') => (KIND[lang] || KIND.en)[kind] || kind;
+
+const SAY = {
+  en: {
+    out: m => `Outside the group, you pay about ${m} rupees a month.`,
+    rate: (k, r, g) => `The ${k} loan costs you about ${r} percent a year. The group charges ${g} percent.`,
+    swap: (k, p, s, full) => `If the group lends you ${p} rupees to ${full ? 'close' : 'pay off part of'} the ${k} loan, you save about ${s} rupees a month.`,
+    red: () => 'This is a heavy load. Please talk to your group leader or the bank sakhi before taking any new loan.',
+    amber: () => 'Be careful before taking another loan.',
+    green: () => 'Your outside loans look manageable.'
+  },
+  hi: {
+    out: m => `समूह के बाहर आप हर महीने लगभग ${m} रुपये चुकाती हैं।`,
+    rate: (k, r, g) => `${k} का कर्ज़ आपको साल में लगभग ${r} प्रतिशत पड़ता है। समूह ${g} प्रतिशत लेता है।`,
+    swap: (k, p, s, full) => `अगर समूह आपको ${p} रुपये देकर ${k} का कर्ज़ ${full ? 'बंद करवा दे' : 'कुछ चुकवा दे'}, तो आप हर महीने लगभग ${s} रुपये बचाएँगी।`,
+    red: () => 'यह भारी बोझ है। नया कर्ज़ लेने से पहले समूह की लीडर या बैंक सखी से बात करें।',
+    amber: () => 'नया कर्ज़ लेने से पहले सोच लें।',
+    green: () => 'आपके बाहर के कर्ज़ संभलने लायक हैं।'
+  },
+  ta: {
+    out: m => `குழுவுக்கு வெளியே மாதம் சுமார் ${m} ரூபாய் கட்டுகிறீர்கள்.`,
+    rate: (k, r, g) => `${k} கடன் வருடத்திற்கு சுமார் ${r} சதவீதம் ஆகிறது. குழு ${g} சதவீதம் தான் வாங்குகிறது.`,
+    swap: (k, p, s, full) => `குழு உங்களுக்கு ${p} ரூபாய் கொடுத்து ${k} கடனை${full ? '' : ' ஓரளவு'} அடைத்தால், மாதம் சுமார் ${s} ரூபாய் மிச்சம்.`,
+    red: () => 'இது பெரிய சுமை. புதிய கடன் வாங்கும் முன் குழுத் தலைவி அல்லது பேங்க் சகியிடம் பேசுங்கள்.',
+    amber: () => 'இன்னொரு கடன் வாங்கும் முன் யோசியுங்கள்.',
+    green: () => 'உங்கள் வெளிக் கடன்கள் சமாளிக்கக்கூடியவை.'
+  }
+};
+
+/** A short summary to read to her only, in her language, when she asks to hear it. */
+export function debtSummary(check, lang = 'en') {
+  const L = SAY[lang] ? lang : 'en', t = SAY[L];
+  const parts = [t.out(check.monthlyOut)];
+  const dearest = check.loans.filter(l => l.cost.yearlyRate != null).sort((a, b) => b.cost.yearlyRate - a.cost.yearlyRate)[0];
+  if (dearest && dearest.cost.yearlyRate > check.groupRate) parts.push(t.rate(kindLabel(dearest.kind, L), dearest.cost.yearlyRate, check.groupRate));
+  if (check.swap) parts.push(t.swap(kindLabel(check.swap.loan.kind, L), check.swap.amount, check.swap.saving, check.swap.full));
+  parts.push(t[check.signal]());
+  return { say: parts.join(' '), lang: L };
+}
+

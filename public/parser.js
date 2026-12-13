@@ -3,6 +3,7 @@
 // Handles Tamil (script and romanised), Hindi (Devanagari and romanised) and
 // English, including mixed speech such as "Lakshmi savings nooru, loan 500".
 import { toTanglish } from './translit.js';
+import { SOUTH } from './lexicon-south.js';
 
 // ---------- number lexicons ----------
 // kind 'add' adds to the running value; 'hundred' and 'big' multiply.
@@ -21,6 +22,8 @@ const TA_ADD = {
   anju: 5, ainthu: 5, aaru: 6, ezhu: 7, elu: 7, ettu: 8, onbadhu: 9, ombodhu: 9, pathu: 10, padhu: 10,
   pathinanju: 15, irubathu: 20, iruvathu: 20, irupathu: 20, muppathu: 30, naarpathu: 40, narpathu: 40,
   aimbathu: 50, ambathu: 50, arubathu: 60, ezhubathu: 70, embathu: 80, enpathu: 80, thonnooru: 90,
+  // spoken forms: naappathu (40), aruvathu (60), embathu (80), iruvathu (20)
+  naappathu: 40, napathu: 40, aruvathu: 60, ezhuvathu: 70,
   irunooru: 200, munnooru: 300, naanooru: 400, ainooru: 500, anjooru: 500, arunooru: 600,
   ezhunooru: 700, ennooru: 800, thollayiram: 900,
   rendaayiram: 2000, moovaayiram: 3000, naalaayiram: 4000, aiyaayiram: 5000, anjaayiram: 5000,
@@ -30,6 +33,7 @@ const TA_ADD = {
   'நான்கு': 4, 'நாலு': 4, 'ஐந்து': 5, 'அஞ்சு': 5, 'ஆறு': 6, 'ஏழு': 7, 'எட்டு': 8, 'ஒன்பது': 9,
   'பத்து': 10, 'பதினைந்து': 15, 'இருபது': 20, 'முப்பது': 30, 'நாற்பது': 40, 'ஐம்பது': 50, 'அம்பது': 50,
   'அறுபது': 60, 'எழுபது': 70, 'எண்பது': 80, 'தொண்ணூறு': 90,
+  'நாப்பது': 40, 'இருவது': 20, 'அறுவது': 60, 'எழுவது': 70, 'எம்பது': 80, 'ஐம்பத்தி': 50,
   'இருநூறு': 200, 'முந்நூறு': 300, 'முன்னூறு': 300, 'நானூறு': 400, 'ஐநூறு': 500, 'ஐந்நூறு': 500,
   'அஞ்சுநூறு': 500, 'அறுநூறு': 600, 'எழுநூறு': 700, 'எண்ணூறு': 800, 'தொள்ளாயிரம்': 900,
   'இரண்டாயிரம்': 2000, 'ரெண்டாயிரம்': 2000, 'மூவாயிரம்': 3000, 'மூணாயிரம்': 3000,
@@ -66,9 +70,9 @@ const HI_FRACTION = { sade: 0.5, saade: 0.5, saadhe: 0.5, sava: 0.25, savaa: 0.2
 function withOblique(table) {
   const out = { ...table };
   for (const [word, value] of Object.entries(table)) {
-    if (word.endsWith('று')) { const s = word.slice(0, -2); out[s + 'ற்றி'] = value; out[s + 'ற்று'] = value; }
+    if (word.endsWith('று')) { const s = word.slice(0, -2); out[s + 'ற்றி'] = value; out[s + 'ற்று'] = value; out[s + 'த்தி'] = value; out[s + 'த்து'] = value; }
     if (word.endsWith('ம்')) { const s = word.slice(0, -2); out[s + 'த்து'] = value; out[s + 'த்தி'] = value; }
-    if (word.endsWith('ooru')) { const s = word.slice(0, -4); out[s + 'ootri'] = value; out[s + 'ootru'] = value; }
+    if (word.endsWith('ooru')) { const s = word.slice(0, -4); out[s + 'ootri'] = value; out[s + 'ootru'] = value; out[s + 'oothi'] = value; out[s + 'oothu'] = value; }
     if (word.endsWith('iram')) { const s = word.slice(0, -4); out[s + 'irathu'] = value; out[s + 'irathi'] = value; }
     if (word.endsWith('cham')) { const s = word.slice(0, -4); out[s + 'chathu'] = value; }
   }
@@ -78,7 +82,8 @@ function withOblique(table) {
 const LEX = {
   ta: { add: { ...EN, ...withOblique(TA_ADD) }, mult: { ...EN_MULT, ...withOblique(TA_MULT) }, frac: {} },
   hi: { add: { ...EN, ...HI_ADD }, mult: { ...EN_MULT, ...HI_MULT }, frac: HI_FRACTION },
-  en: { add: EN, mult: EN_MULT, frac: {} }
+  en: { add: EN, mult: EN_MULT, frac: {} },
+  ...Object.fromEntries(Object.entries(SOUTH).map(([l, x]) => [l, { add: { ...EN, ...x.add }, mult: { ...EN_MULT, ...x.mult }, frac: {} }]))
 };
 
 // Endings that ride on a number or keyword in speech: ரூபாய், -க்கு, -உம், रुपये...
@@ -90,7 +95,8 @@ const FIELD_WORDS = {
     'சிறுசேமிப்பு', 'bachat', 'bachaat', 'बचत', 'सेविंग्स', 'सेविंग', 'सेविंग्ज़', 'सेविंगस', 'jama', 'जमा', 'deposit'],
   repayment: ['repayment', 'repay', 'repaid', 'loan', 'emi', 'installment', 'instalment', 'kadan', 'kadanu',
     'கடன்', 'கடனுக்கு', 'லோன்', 'தவணை', 'thavanai', 'thirupi', 'திருப்பி', 'kisht', 'kist', 'किस्त', 'क़िस्त',
-    'karz', 'karza', 'कर्ज', 'कर्ज़', 'लोन', 'rin', 'ऋण', 'रीपेमेंट', 'रिपेमेंट', 'रीपेमेन्ट', 'किश्त', 'ईएमआई'],
+    'karz', 'karza', 'कर्ज', 'कर्ज़', 'लोन', 'rin', 'ऋण', 'रीपेमेंट', 'रिपेमेंट', 'रीपेमेन्ट', 'किश्त', 'ईएमआई',
+    'vapas', 'vaapas', 'wapas', 'वापस', 'lautaya', 'lautaye', 'लौटाया', 'लौटाए', 'returned'],
   interest: ['interest', 'vatti', 'vaddi', 'வட்டி', 'byaj', 'byaaj', 'ब्याज', 'sood', 'सूद', 'इंटरेस्ट', 'इन्टरेस्ट', 'इंट्रेस्ट'],
   fine: ['fine', 'penalty', 'abaradham', 'abaratham', 'அபராதம்', 'தண்டம்', 'jurmana', 'जुर्माना', 'dand', 'दंड', 'फाइन', 'फ़ाइन', 'पेनल्टी']
 };
@@ -104,22 +110,53 @@ const NO = ['no', 'wrong', 'illa', 'illai', 'ille', 'thappu', 'venda', 'இல�
 // "Same as usual": her last entry (or the group's dues) is proposed and read back for confirmation.
 const USUAL = ['usual', 'same', 'regular', 'vazhakkam', 'vazhakkampola', 'vazhakkama', 'athe', 'adhe', 'வழக்கம்', 'வழக்கமா',
   'வழக்கமான', 'அதே', 'hamesha', 'wahi', 'vahi', 'jaisa', 'हमेशा', 'वही', 'जैसा'];
+// Asking for a new loan ("Meena ko 5000 ka loan chahiye") is not a repayment: nothing is booked and
+// app.js answers it from the lending rules.
+const REQUEST = ['chahiye', 'chaahiye', 'chahie', 'चाहिए', 'चाहिये', 'want', 'wants', 'need', 'needs', 'venum', 'venam',
+  'வேணும்', 'வேண்டும்', 'lena', 'लेना', 'kudunga', 'kodunga', 'குடுங்க', 'கொடுங்க'];
+// Absence said during the payment round. "nahi" alone stays a "no", so it only counts next to "came".
+const ABSENT_ENTRY = ['absent', 'varala', 'varalai', 'varalla', 'varavillai', 'வரல', 'வரலை', 'வரவில்லை', 'லீவு',
+  'gairhazir', 'गैरहाज़िर', 'गैरहाजिर', 'अनुपस्थित', 'chutti', 'छुट्टी'];
+const CAME = ['came', 'come', 'aayi', 'aai', 'आई', 'आयी', 'आए'];
+const NOT = ['not', 'nahi', 'nahin', 'नहीं', 'नही', 'didnt'];
+// Two-word phrases folded into one keyword: "paid back" -> repay, "last time" / "pichli baar" -> same.
+const LAST = ['last', 'pichli', 'pichhli', 'pichle', 'पिछली', 'पिछले', 'pona', 'போன'];
+const TIME = ['time', 'baar', 'bar', 'बार', 'thadava', 'thadavai', 'தடவை', 'தடவ', 'vaaram', 'வாரம்', 'maadhiri', 'mathiri', 'மாதிரி'];
 const PRESENT = ['present', 'here', 'came', 'vandhachu', 'vanthachu', 'vandhanga', 'vanthanga', 'vandhiruka',
   'வந்தாச்சு', 'வந்தாங்க', 'வந்திருக்காங்க', 'வந்திருக்கேன்', 'வந்துட்டாங்க', 'உள்ளேன்', 'இருக்காங்க', 'இருக்கேன்',
   'hazir', 'haazir', 'हाज़िर', 'हाजिर', 'उपस्थित', 'aayi', 'aai', 'आई', 'आयी', 'आ'];
 const ABSENT = ['absent', 'leave', 'varala', 'varalai', 'varalla', 'varavillai', 'வரல', 'வரலை', 'வரவில்லை',
   'வரலே', 'லீவு', 'gairhazir', 'गैरहाज़िर', 'गैरहाजिर', 'अनुपस्थित', 'chutti', 'छुट्टी', 'nahi', 'नहीं'];
+const EXCEPT = ['except', 'besides', 'siwa', 'sivay', 'sivaay', 'सिवा', 'सिवाय', 'chhodkar', 'chodkar', 'छोड़कर', 'छोडकर', 'thavira', 'தவிர'];
+const SOUTH_WORDS = key => Object.values(SOUTH).flatMap(x => x[key] || []);
 const ALL = ['all', 'everyone', 'everybody', 'ellarum', 'ellaarum', 'எல்லாரும்', 'எல்லோரும்', 'அனைவரும்',
   'sab', 'sabhi', 'सब', 'सभी'];
 
+// Kannada, Telugu and Malayalam meeting words (lexicon-south.js).
+for (const f of Object.keys(FIELD_WORDS)) FIELD_WORDS[f].push(...Object.values(SOUTH).flatMap(x => x.fields[f] || []));
+YES.push(...SOUTH_WORDS('yes'));
+NO.push(...SOUTH_WORDS('no'));
+USUAL.push(...SOUTH_WORDS('usual'));
+PRESENT.push(...SOUTH_WORDS('present'));
+ABSENT.push(...SOUTH_WORDS('absent'));
+ABSENT_ENTRY.push(...SOUTH_WORDS('absent'));
+ALL.push(...SOUTH_WORDS('all'));
+EXCEPT.push(...SOUTH_WORDS('except'));
+REQUEST.push(...SOUTH_WORDS('request'));
+LAST.push(...SOUTH_WORDS('last'));
+TIME.push(...SOUTH_WORDS('time'));
+const RUPEE_WORDS = ['rupees', 'rupee', 'rupaye', 'rupaiya', 'रुपये', 'रुपए', 'रुपया', 'ரூபாய்', 'ரூபா', 'ரூவா', ...SOUTH_WORDS('rupee')];
+
 // ---------- text helpers ----------
-const SCRIPT_DIGITS = { '௦': 0, '௧': 1, '௨': 2, '௩': 3, '௪': 4, '௫': 5, '௬': 6, '௭': 7, '௮': 8, '௯': 9,
+const SCRIPT_DIGITS = { '೦': 0, '೧': 1, '೨': 2, '೩': 3, '೪': 4, '೫': 5, '೬': 6, '೭': 7, '೮': 8, '೯': 9,
+  '౦': 0, '౧': 1, '౨': 2, '౩': 3, '౪': 4, '౫': 5, '౬': 6, '౭': 7, '౮': 8, '౯': 9,
+  '൦': 0, '൧': 1, '൨': 2, '൩': 3, '൪': 4, '൫': 5, '൬': 6, '൭': 7, '൮': 8, '൯': 9, '௦': 0, '௧': 1, '௨': 2, '௩': 3, '௪': 4, '௫': 5, '௬': 6, '௭': 7, '௮': 8, '௯': 9,
   '०': 0, '१': 1, '२': 2, '३': 3, '४': 4, '५': 5, '६': 6, '७': 7, '८': 8, '९': 9 };
 
 export function tokenize(text) {
   return String(text || '')
     .normalize('NFC')
-    .replace(/[௦-௯०-९]/g, d => SCRIPT_DIGITS[d])
+    .replace(/[௦-௯०-९೦-೯౦-౯൦-൯]/g, d => SCRIPT_DIGITS[d])
     .replace(/(\d),(?=\d)/g, '$1')                 // 1,500 -> 1500
     .replace(/₹|\brs\.?|\binr\b/gi, ' ')
     .replace(/(\d)(?=[^\d\s.k])/gi, '$1 ')          // 500ரூபாய் -> 500 ரூபாய்
@@ -128,16 +165,24 @@ export function tokenize(text) {
     .replace(/[.,!?;:"'()[\]{}|।…\-–—/]+(?!\d)/g, ' ')
     .split(/\s+/)
     .filter(Boolean)
-    .filter(t => !['rupees', 'rupee', 'rupaye', 'rupaiya', 'रुपये', 'रुपए', 'रुपया', 'ரூபாய்', 'ரூபா', 'ரூவா'].includes(t));
+    .filter(t => !RUPEE_WORDS.includes(t));
 }
 
 function isTamil(s) { return /[஀-௿]/.test(s); }
+// Tamil, Telugu, Kannada and Malayalam: words take case endings, so a known word may start a longer token.
+function isDravidian(s) { return /[஀-ൿ]/.test(s); }
+const SUFFIXES = { ta: null, te: /[ఀ-౿]/, kn: /[ಀ-೿]/, ml: /[ഀ-ൿ]/ };
+function suffixesFor(token) {
+  if (isTamil(token)) return TA_SUFFIXES;
+  const l = ['te', 'kn', 'ml'].find(k => SUFFIXES[k].test(token));
+  return l ? SOUTH[l].suffixes : [];
+}
 
 // Look a token up, peeling a spoken Tamil ending when the bare form is not found.
 function lookup(table, token) {
   if (token in table) return table[token];
-  if (isTamil(token)) {
-    for (const suffix of TA_SUFFIXES) {
+  if (isDravidian(token)) {
+    for (const suffix of suffixesFor(token)) {
       if (token.endsWith(suffix) && token.length > suffix.length + 1) {
         const base = token.slice(0, -suffix.length);
         if (base in table) return table[base];
@@ -148,7 +193,7 @@ function lookup(table, token) {
 }
 
 function matchesWord(token, list) {
-  return list.some(w => token === w || (isTamil(w) && w.length >= 3 && token.startsWith(w)));
+  return list.some(w => token === w || (isDravidian(w) && w.length >= 3 && token.startsWith(w)));
 }
 
 // Romanised names drift ("Lakshmi", "Laxmi", "Letchumi"); compare a folded form.
@@ -186,9 +231,9 @@ function nameMatches(token, alias) {
 // Compare a Hindi recognition result with a roster saved in Latin letters.
 // Keep this fallback exact after vowel folding so similar names stay distinct.
 function hindiNameKey(word) {
-  const letters = 'क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह'.split(' ');
-  const sounds = 'k kh g gh n ch chh j jh n t th d dh n t th d dh n p ph b bh m y r l v sh sh s h'.split(' ');
-  const vowels = { 'अ':'a', 'आ':'aa', 'इ':'i', 'ई':'ee', 'उ':'u', 'ऊ':'oo', 'ए':'e', 'ऐ':'ai', 'ओ':'o', 'औ':'au', 'ा':'aa', 'ि':'i', 'ी':'ee', 'ु':'u', 'ू':'oo', 'े':'e', 'ै':'ai', 'ो':'o', 'ौ':'au', '्':'', 'ं':'n', 'ँ':'n' };
+  const letters = 'क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह ळ ऴ ऱ'.split(' ');
+  const sounds = 'k kh g gh n ch chh j jh n t th d dh n t th d dh n p ph b bh m y r l v sh sh s h l zh r'.split(' ');
+  const vowels = { 'अ':'a', 'आ':'aa', 'इ':'i', 'ई':'ee', 'उ':'u', 'ऊ':'oo', 'ए':'e', 'ऐ':'ai', 'ओ':'o', 'औ':'au', 'ा':'aa', 'ि':'i', 'ी':'ee', 'ु':'u', 'ू':'oo', 'े':'e', 'ै':'ai', 'ो':'o', 'ौ':'au', '्':'', 'ं':'n', 'ँ':'n', 'ऎ':'e', 'ऒ':'o', 'ॆ':'e', 'ॊ':'o', 'ृ':'ri', 'ऋ':'ri', 'ॕ':'', 'ॖ':'', 'ॗ':'au' };
   let out = '';
   const chars = [...word.normalize('NFD')];
   for (let i = 0; i < chars.length; i++) {
@@ -204,11 +249,32 @@ function hindiNameKey(word) {
   return foldLatin(out);
 }
 
+// Kannada, Telugu and Malayalam share the Indic Unicode layout with Devanagari, so a name in those
+// scripts is moved letter by letter into Devanagari and compared with the same key as Hindi names.
+const INDIC_BASE = [0x0C00, 0x0C80, 0x0D00];   // Telugu, Kannada, Malayalam
+const CHILLU = { 'ൺ': 'ण्', 'ൻ': 'न्', 'ർ': 'र्', 'ൽ': 'ल्', 'ൾ': 'ळ्', 'ൿ': 'क्' };
+function toDevanagari(word) {
+  return [...word.normalize('NFC')].map(ch => {
+    if (CHILLU[ch]) return CHILLU[ch];
+    const c = ch.codePointAt(0);
+    const base = INDIC_BASE.find(b => c >= b && c < b + 0x80);
+    return base ? String.fromCodePoint(c - base + 0x0900) : ch;
+  }).join('');
+}
+
 function crossScriptNameMatch(token, alias) {
   const isLatin = word => /^[a-z]+$/i.test(word);
   if (isLatin(token) === isLatin(alias)) return false;
   const [latin, native] = isLatin(token) ? [token, alias] : [alias, token];
   if (/^[\u0900-\u097f]+$/.test(native)) return hindiNameKey(native) === foldLatin(latin);
+  if (/^[\u0c00-\u0d7f]+$/.test(native)) {
+    // Southern spellings drift the same way Tamil ones do (Shobha/Sobha, Gowramma/Gauramma).
+    const loose = w => w.replace(/kh|g/g, 'k').replace(/d/g, 't').replace(/au|ov(?![aeiou])/g, 'o');
+    // Southern names keep their final vowel (కవిత is Kavitha), unlike Hindi's dropped final "a".
+    const dev = toDevanagari(native);
+    const key = hindiNameKey(dev) + (/[क-हळऴऱ]$/.test(dev) ? 'a' : '');
+    return !!key && (key === foldLatin(latin) || loose(key) === loose(foldLatin(latin)));
+  }
   if (!/^[\u0b80-\u0bff]+$/.test(native)) return false;
   // Tamil க and த have different common Latin spellings (Rega/Rekha, Kavitha/Kavidha).
   const tamilKey = word => foldLatin(word).replace(/kh|g/g, 'k').replace(/d/g, 't');
@@ -290,10 +356,27 @@ function fieldOf(token) {
  *  - fields: amounts keyed by savings/repayment/interest/fine (only those heard)
  *  - assumed: true when amounts were heard without a keyword and placed in register order
  *  - confirm: 'yes' | 'no' | null when the turn also accepts or rejects a read-back
- *  - usual: true for "same as usual" (வழக்கம் போல, हमेशा जैसा): app.js proposes her usual entry
+ *  - usual: true for "same as usual" (வழக்கம் போல, हमेशा जैसा, "last time"): app.js proposes her usual entry
+ *  - request: true when she asks for a new loan; nothing is booked, app.js answers her loan limit
+ *  - absent: true for "Meena is absent" / "Meena aayi nahi" with no amounts
  */
+function foldPhrases(tokens) {
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i], next = tokens[i + 1];
+    if (['paid', 'pay', 'pays', 'gave', 'given'].includes(t) && next === 'back') { out.push('repay'); i++; continue; }
+    if (matchesWord(t, LAST) && next && matchesWord(next, TIME)) { out.push('same'); i++; continue; }
+    out.push(t);
+  }
+  return out;
+}
+
 export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
-  const tokens = tokenize(text);
+  const raw = tokenize(text);
+  const tokens = foldPhrases(raw);
+  const request = raw.some(t => matchesWord(t, REQUEST));
+  const absent = raw.some(t => matchesWord(t, ABSENT_ENTRY))
+    || raw.some((t, i) => matchesWord(t, CAME) && [raw[i - 1], raw[i + 1]].some(n => n && matchesWord(n, NOT)));
   const fields = {};
   const loose = [];
   const unparsed = [];
@@ -329,7 +412,12 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
     assumed = true;
     loose.splice(0, FIELDS.length);
   }
-  return { memberId, fields, assumed, confirm, usual, leftover: loose, unparsed };
+  if (request) {
+    delete fields.repayment;
+    if (assumed) { for (const f of FIELDS) delete fields[f]; assumed = false; }
+  }
+  return { memberId, fields, assumed, confirm, usual, leftover: loose, unparsed,
+    request, absent: absent && !Object.keys(fields).length };
 }
 
 /** Attendance turn: "Lakshmi present, Meena varala" or "ellarum vandhachu, Meena mattum varala". */
@@ -350,9 +438,17 @@ export function parseAttendance(text, { members = [] } = {}) {
     const s = statusNear(allIdx) || 'present';
     members.forEach(m => { status[m.id] = s; });
   }
+  // "everyone except Meena", "शबाना के सिवाय", "Shabana ko chhodkar", "மீனா தவிர": those names are absent.
+  // English puts the name after the word; Hindi and Tamil put it before.
+  const excepted = new Set();
+  tokens.forEach((t, k) => {
+    if (!matchesWord(t, EXCEPT)) return;
+    const after = ['except', 'besides'].includes(t);
+    for (let j = after ? k + 1 : k - 1; after ? j <= k + 3 : j >= k - 3; j += after ? 1 : -1) if (tokens[j]) excepted.add(j);
+  });
   tokens.forEach((t, i) => {
     const m = findMember(t, members);
-    if (m) status[m.id] = statusNear(i) || 'present';   // a name read out alone is a roll-call "present"
+    if (m) status[m.id] = excepted.has(i) ? 'absent' : statusNear(i) || 'present';   // a name read out alone is a roll-call "present"
   });
   return status;
 }

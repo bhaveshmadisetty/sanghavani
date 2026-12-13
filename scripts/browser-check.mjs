@@ -1,5 +1,6 @@
 // Real-browser check: plays the Tamil demo meeting end to end and runs a typed Hindi meeting.
 // Uses the Playwright install in ../.runtime (shared with the sibling project). No microphone is used.
+import { launchSilent } from './silent-browser.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,7 @@ const shot = name => fileURLToPath(new URL(name, out));
 const server = createApp({});
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({ headless: true });
+const browser = await launchSilent(chromium);
 const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });

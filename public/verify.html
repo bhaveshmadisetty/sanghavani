@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Passport Check · Sanghavani</title>
+  <meta name="description" content="Check a Sanghavani credit passport: the member's record from her group's sealed books, signed by the group.">
+  <meta name="theme-color" content="#7a2e12">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="vp">
+    <div class="vp-top">
+      <a href="./"><img src="icon.svg" alt="" width="28" height="28"> Sanghavani</a>
+      <div class="vp-lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="hi" aria-pressed="false">हिंदी</button>
+        <button type="button" data-lang="ta" aria-pressed="false">தமிழ்</button>
+      </div>
+    </div>
+    <div id="status" class="vp-status" role="status" aria-live="polite"><h1>…</h1></div>
+    <section id="card" class="vp-card" hidden></section>
+    <div class="vp-actions">
+      <button id="fake" class="btn" type="button" hidden></button>
+      <button id="restore" class="btn ghost" type="button" hidden></button>
+    </div>
+    <p id="notes" class="vp-note"></p>
+  </main>
+  <script type="module" src="verify.js"></script>
+</body>
+</html>

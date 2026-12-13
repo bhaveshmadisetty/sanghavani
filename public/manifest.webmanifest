@@ -1,0 +1,11 @@
+{
+  "name": "Sanghavani · voice ledger for self-help groups",
+  "short_name": "Sanghavani",
+  "description": "Speak the meeting. Every woman hears her own record.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf6ee",
+  "theme_color": "#7a2e12",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
