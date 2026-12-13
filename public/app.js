@@ -1,7 +1,7 @@
 // Sanghavani app: a group's voice ledger.
 // Groups -> group ledger (health, reminders, "ask the ledger", past meetings) -> a meeting run by voice:
 // attendance -> one spoken entry per present member (read back with checks, confirmed) -> cash count -> sealed summary.
-import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, asksExpectedCash, asksRepeat, formatINR, FIELDS, unclearMember } from './parser.js';
+import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, asksExpectedCash, asksRepeat, rollCallAnswer, formatINR, FIELDS, unclearMember } from './parser.js';
 import { newMeeting, preview, commitEntry, correctEntry, totals, closeMeeting, finalSeal, shortSeal, verifyChain, toCSV, summaryText, cashBreakdown, paymentTotal, expectedCount } from './ledger.js';
 import { line, readback, fieldLabel } from './i18n.js';
 import { listen, speak, stopSpeaking, capabilities, browserVoiceFor, aiRequest, setPreferLocal, offlineSpeechStatus, prepareOfflineSpeech } from './speech.js';
@@ -314,6 +314,7 @@ async function onAttendance(text, meaning) {
     const named = meaning ? Object.keys(parseAttendance(text, { members })).length > 0 : true;
     if (Object.keys(marks).length && named) Object.assign(S.meeting.attendance, marks);
     else if (r.confirm) S.meeting.attendance[S.pending.memberId] = r.confirm === 'yes' ? 'present' : 'absent';
+    else if (rollCallAnswer(text)) S.meeting.attendance[S.pending.memberId] = rollCallAnswer(text);   // "आई है", "हाज़िर", "छुट्टी पर है"
     else return ask(line(lang(), 'rollCall', nameOf(member(S.pending.memberId)), true));
     return askNextAttendance();
   }

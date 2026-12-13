@@ -104,7 +104,7 @@ export const FIELDS = ['savings', 'repayment', 'interest', 'fine'];
 
 const YES = ['yes', 'ok', 'okay', 'correct', 'right', 'sari', 'seri', 'saree', 'aamaa', 'aama', 'aamam',
   'சரி', 'சரிதான்', 'ஆம்', 'ஆமா', 'ஆமாம்', 'ஓகே', 'கரெக்ட்', 'haan', 'han', 'theek', 'thik', 'sahi',
-  'हाँ', 'हां', 'ठीक', 'सही'];   // not "ji": "Sunita ji" is a name, not a yes
+  'हाँ', 'हां', 'ठीक', 'सही', 'बिल्कुल', 'बिलकुल', 'bilkul', 'ओके', 'ओक', 'हांजी', 'हाँजी', 'haanji'];   // not "ji": "Sunita ji" is a name, not a yes
 const NO = ['no', 'wrong', 'illa', 'illai', 'ille', 'thappu', 'venda', 'இல்லை', 'இல்ல', 'தப்பு', 'வேண்டாம்',
   'nahi', 'nahin', 'nai', 'galat', 'नहीं', 'नही', 'गलत', 'ग़लत'];
 // "Same as usual": her last entry (or the group's dues) is proposed and read back for confirmation.
@@ -130,7 +130,7 @@ const PRESENT = ['present', 'here', 'came', 'vandhachu', 'vanthachu', 'vandhanga
   'hazir', 'haazir', 'हाज़िर', 'हाजिर', 'उपस्थित', 'aayi', 'aai', 'आई', 'आयी', 'आ'];
 const ABSENT = ['absent', 'leave', 'varala', 'varalai', 'varalla', 'varavillai', 'வரல', 'வரலை', 'வரவில்லை',
   'வரலே', 'லீவு', 'gairhazir', 'गैरहाज़िर', 'गैरहाजिर', 'अनुपस्थित', 'chutti', 'छुट्टी', 'nahi', 'नहीं'];
-const EXCEPT = ['except', 'besides', 'siwa', 'sivay', 'sivaay', 'सिवा', 'सिवाय', 'chhodkar', 'chodkar', 'छोड़कर', 'छोडकर', 'thavira', 'தவிர'];
+const EXCEPT = ['except', 'besides', 'siwa', 'sivay', 'sivaay', 'सिवा', 'सिवाय', 'chhodkar', 'chodkar', 'छोड़कर', 'छोडकर', 'अलावा', 'alawa', 'alava', 'thavira', 'தவிர'];
 const SOUTH_WORDS = key => Object.values(SOUTH).flatMap(x => x[key] || []);
 const ALL = ['all', 'everyone', 'everybody', 'ellarum', 'ellaarum', 'எல்லாரும்', 'எல்லோரும்', 'அனைவரும்',
   'sab', 'sabhi', 'सब', 'सभी'];
@@ -437,6 +437,8 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
     delete fields.repayment;
     if (assumed) { for (const f of FIELDS) delete fields[f]; assumed = false; }
   }
+  // A bare "ना" / "ना जी" is a no; inside a sentence ("है ना") it is only a tag.
+  if (!confirm && raw.length <= 2 && raw[0] === 'ना') confirm = 'no';
   return { memberId, fields, assumed, confirm, usual, leftover: loose, unparsed,
     request, absent: absent && !Object.keys(fields).length };
 }
@@ -484,7 +486,15 @@ export function needsPaymentClarification(text) {
 export function asksRepeat(text) {
   const words = tokenize(text).join(' ');
   // Every meeting language: "repeat" as a loanword in each script, then native "again / once more / didn't hear".
-  return /रिपीट|ரிப்பீட்|রিপিট|રિપીટ|ਰਿਪੀਟ|ରିପିଟ|ریپیٹ|আবার বলুন|আবার বলো|আকৌ কওক|আকৌ কোৱা|पुन्हा सांगा|पुन्हा बोला|परत सांगा|ફરીથી|ફરી બોલો|ਦੁਬਾਰਾ|ਫਿਰ ਤੋਂ|ପୁଣି ଥରେ|ପୁଣିଥରେ|ପୁଣି କୁହ|دوبارہ|پھر سے|سمجھ نہیں|फेरि भन्नुहोस्|फेरि भन|फेर कहू|फेर सँ|परत सांग|ꯑꯃꯨꯛ ꯍꯟꯅ|ᱟᱨᱦᱚᱸ|ఇంకోసారి|ఇంకొకసారి|ఇంకో సారి|ఇంకొక సారి|మళ్ళీ|మళ్లీ|రిపీట్|అర్థం కాలేదు|అర్ధం కాలేదు|వినపడలేదు|వినబడలేదు|వినిపించలేదు|ఏమన్నారు|ఏం అడిగారు|ಮತ್ತೊಮ್ಮೆ|ಇನ್ನೊಮ್ಮೆ|ಇನ್ನೊಂದ್ಸಲ|ರಿಪೀಟ್|ಅರ್ಥ ಆಗಲಿಲ್ಲ|ಕೇಳಿಸಲಿಲ್ಲ|വീണ്ടും|ഒന്നുകൂടി|ഒന്നൂടെ|റിപ്പീറ്റ്|മനസ്സിലായില്ല|കേട്ടില്ല|\b(?:inkosari|inkokasari|malli cheppandi|artham kaledu|innomme|mattomme|veendum|onnukoodi)\b|क्या (?:पूछा|बोला|बोले|कहा|कहे|चीज़|चीज)|फिर से (?:बोल|पूछ|कह|बता)|दोबारा|समझ नहीं|सुनाई नहीं|\b(?:what did you (?:say|ask)|repeat|say (?:that |it )?again|pardon|come again|didn ?t (?:hear|understand)|kya (?:poocha|pucha|bola|kaha)|phir se|dobara|enna (?:sonneenga|ketteenga|sonninga|kettinga)|marupadi|puriyala)\b|என்ன (?:கேட்ட|சொன்ன)|மறுபடி|திரும்ப(?:ச்)? சொல்|புரியல|புரியவில்லை|கேட்கல/i.test(words);
+  return /रिपीट|ரிப்பீட்|রিপিট|રિપીટ|ਰਿਪੀਟ|ରିପିଟ|ریپیٹ|আবার বলুন|আবার বলো|আকৌ কওক|আকৌ কোৱা|पुन्हा सांगा|पुन्हा बोला|परत सांगा|ફરીથી|ફરી બોલો|ਦੁਬਾਰਾ|ਫਿਰ ਤੋਂ|ପୁଣି ଥରେ|ପୁଣିଥରେ|ପୁଣି କୁହ|دوبارہ|پھر سے|سمجھ نہیں|फेरि भन्नुहोस्|फेरि भन|फेर कहू|फेर सँ|परत सांग|ꯑꯃꯨꯛ ꯍꯟꯅ|ᱟᱨᱦᱚᱸ|ఇంకోసారి|ఇంకొకసారి|ఇంకో సారి|ఇంకొక సారి|మళ్ళీ|మళ్లీ|రిపీట్|అర్థం కాలేదు|అర్ధం కాలేదు|వినపడలేదు|వినబడలేదు|వినిపించలేదు|ఏమన్నారు|ఏం అడిగారు|ಮತ್ತೊಮ್ಮೆ|ಇನ್ನೊಮ್ಮೆ|ಇನ್ನೊಂದ್ಸಲ|ರಿಪೀಟ್|ಅರ್ಥ ಆಗಲಿಲ್ಲ|ಕೇಳಿಸಲಿಲ್ಲ|വീണ്ടും|ഒന്നുകൂടി|ഒന്നൂടെ|റിപ്പീറ്റ്|മനസ്സിലായില്ല|കേട്ടില്ല|\b(?:inkosari|inkokasari|malli cheppandi|artham kaledu|innomme|mattomme|veendum|onnukoodi)\b|एक बार (?:और|फिर)|^फिर से$|^phir se$|क्या (?:पूछा|बोला|बोले|कहा|कहे|चीज़|चीज)|फिर से (?:बोल|पूछ|कह|बता)|दोबारा|समझ नहीं|सुनाई नहीं|\b(?:what did you (?:say|ask)|repeat|say (?:that |it )?again|pardon|come again|didn ?t (?:hear|understand)|kya (?:poocha|pucha|bola|kaha)|phir se|dobara|enna (?:sonneenga|ketteenga|sonninga|kettinga)|marupadi|puriyala)\b|என்ன (?:கேட்ட|சொன்ன)|மறுபடி|திரும்ப(?:ச்)? சொல்|புரியல|புரியவில்லை|கேட்கல/i.test(words);
+}
+
+// Roll call answered with a word, not a yes/no: "आई है", "हाज़िर", "नहीं आई", "छुट्टी पर है".
+export function rollCallAnswer(text) {
+  const tokens = tokenize(text);
+  if (tokens.some(t => matchesWord(t, ABSENT)) || tokens.some((t, i) => matchesWord(t, CAME) && [tokens[i - 1], tokens[i + 1]].some(n => n && matchesWord(n, NOT)))) return 'absent';
+  if (tokens.some(t => matchesWord(t, PRESENT))) return 'present';
+  return null;
 }
 
 export function asksExpectedCash(text) {
