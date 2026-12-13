@@ -33,11 +33,35 @@
   <main>
     <!-- Setup -->
     <section id="setup" class="view">
+      <div class="hero-wrap">
       <div class="hero">
         <h1><span data-ui="h1a">Speak the meeting.</span><br><em data-ui="h1b">Every woman hears her own record.</em></h1>
         <p data-ui="heroP">Members report savings and loan repayments in the group’s meeting language. Each member reviews her entry and new balance, and the group can make corrections before closing the register.</p>
         <button class="btn primary" type="button" data-demo="ujala" data-ui="demo">▶ Start demo</button>
         <small data-ui="demoNote">Full Hindi meeting of the Ujala group, five members, plays by itself</small>
+      </div>
+      <!-- What the product does, readable without the headline: she speaks, hears it back, it is sealed and hers. -->
+      <figure class="scene" aria-label="Example: Sunita says her savings 100 and instalment 500 in Hindi; Sanghavani reads back her new balance; she says yes; the entry is sealed and she gets her own voice note.">
+        <div class="scene-step say" aria-hidden="true">
+          <span class="scene-who"><span class="scene-mic"></span>Sunita speaks</span>
+          <p lang="hi">“बचत सौ, किस्त पाँच सौ”</p>
+        </div>
+        <div class="scene-step back" aria-hidden="true">
+          <span class="scene-who">Read back to her</span>
+          <dl class="scene-nums">
+            <div><dt>Saved today</dt><dd>₹100</dd></div>
+            <div><dt>Total savings</dt><dd>₹1,600</dd></div>
+            <div><dt>Repaid</dt><dd>₹500</dd></div>
+            <div><dt>Loan left</dt><dd>₹3,500</dd></div>
+          </dl>
+          <p class="scene-q" lang="hi">सही है? <b>हाँ</b></p>
+        </div>
+        <div class="scene-step sealed" aria-hidden="true">
+          <span class="scene-stamp">SEALED</span>
+          <span class="scene-note">▶ <span lang="hi">सुनीता, आज आपने ₹100 बचाए…</span> <small>her own voice note</small></span>
+        </div>
+        <figcaption>Demo group · Ujala SHG, Sitapur</figcaption>
+      </figure>
       </div>
       <div class="how-row">
         <details class="how">
