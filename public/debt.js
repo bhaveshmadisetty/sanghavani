@@ -50,6 +50,14 @@ const SOUTH_PERIOD = {
 for (const k of Object.keys(SOUTH_LENDERS)) LENDERS[k].push(...SOUTH_LENDERS[k]);
 for (const k of Object.keys(SOUTH_PERIOD)) PERIOD[k].push(...SOUTH_PERIOD[k]);
 
+// "काजल से", "Murugan kitta", "Lakshmi daggara", "from Kajal": a person named as the lender, in any position.
+const FROM_AFTER = ['से', 'se', 'kitta', 'கிட்ட', 'கிட்டே', 'கிட்டருந்து', 'దగ్గర', 'నుంచి', 'నుండి', 'daggara', 'ಹತ್ರ', 'ಕಡೆಯಿಂದ', 'hatra', 'കയ്യിൽ', 'കയ്യിൽനിന്ന്', 'kayyil'];
+const NOT_A_NAME = ['मैंने', 'हमने', 'मैं', 'हम', 'उस', 'इस', 'किस', 'जिस', 'कब', 'पहले', 'अब', 'तब', 'घर', 'गाँव', 'गांव', 'लोन', 'कर्ज़', 'कर्ज', 'पैसे', 'पैसा',
+  'रुपये', 'रुपए', 'उन', 'इन', 'आप', 'तुम', 'कहाँ', 'the', 'a', 'my', 'her', 'him', 'them', 'last', 'next', 'loan', 'money', 'me', 'us', 'there', 'here'];
+// "500 दे रहे हैं", "kattuven 600", "I pay 500": the amount she pays, even with no "a month" after it.
+const PAY = ['दे', 'देते', 'देती', 'देता', 'भरते', 'भरती', 'भर', 'चुकाते', 'चुकाती', 'कटता', 'कटती', 'de', 'dete', 'deti', 'bharte', 'bharti', 'chukate',
+  'pay', 'paying', 'pays', 'paid', 'give', 'giving', 'kattuven', 'katturen', 'கட்டுறேன்', 'கட்டுகிறேன்', 'கட்டணும்', 'கட்டுவேன்',
+  'కడుతున్నా', 'కడుతున్నాను', 'కడతాను', 'కట్టాలి', 'ಕಟ್ಟುತ್ತೇನೆ', 'ಕಟ್ಟುತ್ತಿದ್ದೇನೆ', 'ಕಟ್ಟಬೇಕು', 'അടയ്ക്കുന്നു', 'അടയ്ക്കണം', 'കൊടുക്കുന്നു'];
 const periodOf = t => Object.keys(PERIOD).find(p => has(t, PERIOD[p]));
 const lenderOf = t => Object.keys(LENDERS).find(k => has(t, LENDERS[k]));
 
@@ -71,7 +79,9 @@ export function parseOutsideLoans(text, lang = 'ta') {
       }
       continue;
     }
-    const kind = lenderOf(t);
+    const named = !lenderOf(t) && nameLike(tokens, i, lang)
+      && ((tokens[i + 1] && FROM_AFTER.includes(tokens[i + 1])) || tokens[i - 1] === 'from');
+    const kind = lenderOf(t) || (named ? 'other' : null);
     if (kind) {
       // "Asirvad finance": a second lender word right after the first names the same lender.
       if (seg && seg.kind && seg.tokens.length === 0) continue;
@@ -88,6 +98,12 @@ export function parseOutsideLoans(text, lang = 'ta') {
   return { loans, income };
 }
 
+function nameLike(tokens, i, lang) {
+  const t = tokens[i];
+  return Boolean(t) && !readNumber(tokens, i, lang) && !NOT_A_NAME.includes(t) && !periodOf(t) && !has(t, YEARS) && !has(t, INTEREST)
+    && !has(t, INCOME) && !has(t, PER_HUNDRED) && !has(t, PAY) && !FROM_AFTER.includes(t) && t !== 'from';
+}
+
 function readLoan(seg, lang) {
   const t = seg.tokens;
   const loan = { lender: seg.lender, kind: seg.kind || 'other', principal: null, instalment: null, period: null, interest: null, ratePct: null, tenureMonths: null };
@@ -102,6 +118,8 @@ function readLoan(seg, lang) {
       loan.ratePct = v; loan.ratePeriod = near(i, end + 1, x => has(x, YEARS)) ? 'year' : periodNear(i, end) || 'month';
     } else if (t[end] && has(t[end], YEARS) && v <= 10) {
       loan.tenureMonths = v * 12;
+    } else if (t[end] && has(t[end], YEARS)) {
+      loan.tenureUnclear = true;   // "100 साल": surely misheard; ask how long instead of guessing
     } else if (t[end] && periodOf(t[end]) && v <= 120 && !near(i, end, x => has(x, INTEREST))) {
       // "52 vaaram", "12 mahine": a count of instalments when it is small; resolved after all amounts are read.
       amounts.push({ v, tenure: { n: v, period: periodOf(t[end]) } });
@@ -109,7 +127,7 @@ function readLoan(seg, lang) {
       loan.interest = v; loan.period = periodNear(i, end) || 'month';
     } else {
       const p = periodNear(i, end);
-      amounts.push({ v, period: p });
+      amounts.push({ v, period: p, paid: [t[end], t[end + 1], t[i - 1], t[i - 2]].some(x => x && has(x, PAY)) });
     }
     i = end;
   }
@@ -121,6 +139,13 @@ function readLoan(seg, lang) {
   if (plain.length) loan.principal = Math.max(...plain.map(a => a.v));
   else if (periodic.length && (periodic.length > 1 || loan.interest != null || loan.ratePct != null)) loan.principal = periodic.pop().v;
   if (periodic.length) { loan.instalment = periodic[0].v; loan.period = periodic[0].period; }
+  else if (plain.length >= 2 && loan.interest == null && loan.ratePct == null) {
+    // Two plain amounts in any order: the larger is the loan, the one she says she pays (or else the
+    // small one) is her instalment. With no "a week" / "a month", a month is assumed and shown as such.
+    const rest = plain.filter(a => a.v < loan.principal);
+    const inst = rest.find(a => a.paid) || rest.filter(a => a.v <= loan.principal / 2).sort((a, b) => a.v - b.v)[0];
+    if (inst) { loan.instalment = inst.v; loan.period = 'month'; loan.periodAssumed = true; }
+  }
   for (const a of tenures) {
     if (loan.instalment || loan.interest) {
       loan.tenureMonths = Math.round(a.tenure.n * 12 / PER_YEAR[a.tenure.period]);
@@ -157,6 +182,10 @@ export function loanCost(loan) {
   if (loan.instalment != null) {
     const monthly = Math.round(loan.instalment * perYear / 12);
     const periods = loan.tenureMonths ? Math.round(loan.tenureMonths * perYear / 12) : null;
+    // ₹500 a month for 2 years can never repay ₹20,000: what she pays is interest, the loan stays.
+    if (periods && loan.principal && loan.instalment * periods < loan.principal) {
+      return { yearlyRate: Math.round(loan.instalment * perYear / loan.principal * 1000) / 10, monthly, basis: 'interest' };
+    }
     return { yearlyRate: periods && loan.principal ? instalmentRate(loan.principal, loan.instalment, periods, perYear) : null, monthly, basis: periods ? 'instalments' : 'needTenure' };
   }
   return { yearlyRate: null, monthly: null, basis: 'needInstalment' };
@@ -192,7 +221,11 @@ export function debtCheck(parsed, member, group) {
   if (maxRate > 36) reasons.push('costly');
   if (share != null && share > 0.35 && share <= 0.5) reasons.push('highShare');
   if (loans.some(l => l.cost.basis === 'needTenure')) reasons.push('needTenure');
-  const signal = red ? 'red' : reasons.some(r => ['twoLenders', 'costly', 'highShare'].includes(r)) ? 'amber' : 'green';
+  // Nothing she pays was heard: no colour can be honest yet, so ask for the missing detail.
+  const unknown = loans.some(l => l.cost.basis === 'needInstalment');
+  if (unknown) reasons.push('needInstalment');
+  const signal = red ? 'red' : reasons.some(r => ['twoLenders', 'costly', 'highShare'].includes(r)) ? 'amber'
+    : unknown ? 'incomplete' : 'green';
   return { loans, monthlyOut, lenders, income: parsed.income, share, groupRate, canLend, swap, dearest: dearest || null, signal, reasons };
 }
 
@@ -231,10 +264,20 @@ const SAY = {
   }
 };
 Object.assign(SAY, DEBT);
+const INCOMPLETE = {
+  en: 'Tell me how much you pay and how often, so the cost can be worked out.',
+  hi: 'आप कितना और कितने समय पर चुकाती हैं, यह बताइए, तब खर्च निकाला जा सकेगा।',
+  ta: 'எவ்வளவு, எத்தனை நாளுக்கு ஒருமுறை கட்டுகிறீர்கள் என்று சொல்லுங்கள், அப்போது செலவைக் கணக்கிடலாம்.',
+  te: 'ఎంత, ఎన్ని రోజులకొకసారి కడుతున్నారో చెప్పండి, అప్పుడు ఖర్చు లెక్కించవచ్చు.',
+  kn: 'ಎಷ್ಟು, ಎಷ್ಟು ದಿನಕ್ಕೊಮ್ಮೆ ಕಟ್ಟುತ್ತೀರಿ ಎಂದು ಹೇಳಿ, ಆಗ ಖರ್ಚು ಲೆಕ್ಕ ಹಾಕಬಹುದು.',
+  ml: 'എത്ര, എത്ര ദിവസം കൂടുമ്പോൾ അടയ്ക്കുന്നു എന്ന് പറയൂ, അപ്പോൾ ചെലവ് കണക്കാക്കാം.'
+};
+for (const [l, line] of Object.entries(INCOMPLETE)) if (SAY[l]) SAY[l].incomplete = () => line;
 
 /** A short summary to read to her only, in her language, when she asks to hear it. */
 export function debtSummary(check, lang = 'en') {
   const L = SAY[lang] ? lang : 'en', t = SAY[L];
+  if (check.signal === 'incomplete') return { say: (t.incomplete || SAY.en.incomplete)(), lang: t.incomplete ? L : 'en' };
   const parts = [t.out(check.monthlyOut)];
   const dearest = check.loans.filter(l => l.cost.yearlyRate != null).sort((a, b) => b.cost.yearlyRate - a.cost.yearlyRate)[0];
   if (dearest && dearest.cost.yearlyRate > check.groupRate) parts.push(t.rate(kindLabel(dearest.kind, L), dearest.cost.yearlyRate, check.groupRate));

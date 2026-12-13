@@ -1193,9 +1193,10 @@ const DEBT_REASON = {
   twoLenders: 'Loans from 2 lenders outside the group.',
   costly: 'At least one loan costs more than 36% a year.',
   highShare: 'Repayments are more than a third of her income.',
-  needTenure: 'Say how long the instalment loan runs (for example “2 years”) to work out its yearly cost.'
+  needTenure: 'Say how long the instalment loan runs (for example “2 years”) to work out its yearly cost.',
+  needInstalment: 'Say what she pays and how often (for example “500 a month”): without it no colour can be given.'
 };
-const SIGNAL_LABEL = { green: 'Green: manageable', amber: 'Amber: be careful before a new loan', red: 'Red: heavy load, talk before any new loan' };
+const SIGNAL_LABEL = { green: 'Green: manageable', amber: 'Amber: be careful before a new loan', red: 'Red: heavy load, talk before any new loan', incomplete: 'Not enough to judge yet' };
 const PERIOD_WORD = { week: 'a week', month: 'a month', day: 'a day' };
 let debt = null;   // { memberId, check, listening } while the dialog is open; cleared on close
 
@@ -1225,7 +1226,7 @@ function runDebt() {
     $('debtHear').hidden = $('debtShare').hidden = true;
     return;
   }
-  const pays = l => l.instalment ? `${formatINR(l.instalment)} ${PERIOD_WORD[l.period] || ''}`
+  const pays = l => l.instalment ? `${formatINR(l.instalment)} ${PERIOD_WORD[l.period] || ''}${l.periodAssumed ? ' (assumed)' : ''}`
     : l.interest ? `${formatINR(l.interest)} interest ${PERIOD_WORD[l.period] || ''}`
     : l.ratePct != null ? `${l.ratePct}% ${l.ratePeriod === 'year' ? 'a year' : PERIOD_WORD[l.ratePeriod] || ''}` : '—';
   const who = l => `${esc(l.lender && /^[a-z]/.test(l.lender) ? l.lender[0].toUpperCase() + l.lender.slice(1) : show(l.lender || ''))} <small class="muted">${esc(kindLabel(l.kind))}</small>`;
@@ -1237,7 +1238,8 @@ function runDebt() {
     ${c.swap ? `<p class="debt-swap">Way out: the group lends her <b>${formatINR(c.swap.amount)}</b> (her limit is ${formatINR(c.canLend)}) to ${c.swap.full ? 'close' : 'pay down'} the ${esc(kindLabel(c.swap.loan.kind))} loan at ${c.swap.loan.cost.yearlyRate}%. She saves about <b>${formatINR(c.swap.saving)} a month</b>.</p>` : ''}
     ${!c.swap && c.dearest ? `<p class="note">The ${esc(kindLabel(c.dearest.kind))} loan at ${c.dearest.cost.yearlyRate}% is the one to close first, but the group cannot lend her more until her group loan comes down (limit ${formatINR(c.canLend)}).</p>` : ''}
     ${c.reasons.length ? `<ul class="debt-reasons">${c.reasons.map(r => `<li>${esc(DEBT_REASON[r])}</li>`).join('')}</ul>` : ''}`;
-  $('debtHear').hidden = $('debtShare').hidden = false;
+  $('debtHear').hidden = false;
+  $('debtShare').hidden = c.signal === 'incomplete';   // no colour to share until she says what she pays
   $('debtShare').textContent = 'Share only the colour with the group';
 }
 
@@ -1558,10 +1560,28 @@ $('debtForm').addEventListener('submit', e => { e.preventDefault(); runDebt(); }
 $('debtMic').addEventListener('click', debtByVoice);
 $('debtClose').addEventListener('click', closeDebt);
 $('debtDialog').addEventListener('cancel', e => { e.preventDefault(); closeDebt(); });
-$('debtHear').addEventListener('click', () => {
+// Read the result to her. If this device has no voice for her language, say so on screen, read it in
+// English if an English voice exists, and keep the sentence visible so a helper can read it out.
+$('debtHear').addEventListener('click', async () => {
   if (!debt?.check) return;
-  const sum = debtSummary(debt.check, groupById(S.viewId)?.lang);
-  speak(sum.say, sum.lang, { engine: engine(), key: tabKey(), sarvamReady: sarvamReady(), rate: settings.rate });
+  const btn = $('debtHear');
+  const lang = groupById(S.viewId)?.lang;
+  const sum = debtSummary(debt.check, lang);
+  const opts = { engine: engine(), key: tabKey(), sarvamReady: sarvamReady(), rate: settings.rate };
+  $('debtSpoken')?.remove();
+  btn.disabled = true; btn.textContent = '🔊 Speaking…';
+  let how = await speak(sum.say, sum.lang, opts);
+  if (how === 'none' && sum.lang !== 'en') how = (await speak(debtSummary(debt.check, 'en').say, 'en', opts)) === 'none' ? 'none' : 'english';
+  btn.disabled = false; btn.textContent = '▶ Read it to her';
+  if (how === 'sarvam' || how === 'browser') return;
+  const note = document.createElement('div');
+  note.id = 'debtSpoken';
+  note.className = 'note debt-spoken';
+  note.innerHTML = `<p>${how === 'english'
+    ? `This device has no ${esc(LANG_NAME[lang] || '')} voice, so it was read in English.`
+    : 'This device has no voice to read this aloud.'} Add a Sarvam key in Voice settings to hear it in her language, or read this to her:</p>
+    <p lang="${esc(sum.lang)}"><b>${esc(show(sum.say))}</b></p>`;
+  $('debtResult').append(note);
 });
 $('debtShare').addEventListener('click', () => {
   const g = groupById(S.viewId);

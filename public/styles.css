@@ -494,3 +494,10 @@ h1, h2, .prompt { text-wrap: balance; }
   .btn:active:not(:disabled), .chip-btn:active, .pill:active, .mic:active:not(:disabled) { transform: none; }
   .log { scroll-behavior: auto; }
 }
+
+/* Karz Kavach: not enough heard to give a colour; and the sentence to read out when no voice exists */
+.debt-signal.incomplete { background: var(--surface-2); color: var(--muted); }
+.sig-dot.incomplete { background: var(--muted); }
+.debt-spoken { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); animation: fade-in .25s ease-out; }
+.debt-spoken p { margin: 0 0 6px; }
+@media (prefers-reduced-motion: reduce) { .debt-spoken { animation: none; } }

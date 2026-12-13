@@ -60,3 +60,29 @@ test('instalment rates match the loan formula', () => {
 test('speech with no loan in it gives no loans', () => {
   for (const t of ['', 'no loans outside', 'कोई कर्ज़ नहीं', 'வெளியே கடன் இல்லை']) assert.equal(parseOutsideLoans(t, 'hi').loans.length, 0, t);
 });
+
+test('any word order: a named person as lender, a payment with no period, a misheard tenure', () => {
+  const said = [
+    'हमने 20,000 लेके रखा है काजल से और 500 दे रहे हैं 100 साल के लिए।',
+    '500 देती हूँ, काजल से 20000 लिया',
+    'काजल से 20000 लिया, 500 देती हूँ',
+  ];
+  for (const text of said) {
+    const [loan] = parseOutsideLoans(text, 'hi').loans;
+    assert.deepEqual([loan.lender, loan.principal, loan.instalment, loan.period, loan.periodAssumed], ['काजल', 20000, 500, 'month', true], text);
+    assert.equal(loan.tenureMonths, null, `${text}: "100 years" is not believed`);
+    assert.equal(debtCheck(parseOutsideLoans(text, 'hi'), rekha, ujala).monthlyOut, 500, text);
+  }
+  const en = parseOutsideLoans('I took 20000 from Kajal and pay 500 every month for 2 years', 'en').loans[0];
+  assert.deepEqual([en.lender, en.principal, en.instalment, en.period, en.tenureMonths], ['kajal', 20000, 500, 'month', 24]);
+  // ₹500 a month for 2 years cannot repay ₹20,000: it is interest, 30% a year.
+  assert.equal(loanCost(en).yearlyRate, 30);
+});
+
+test('no payment heard: no colour is given, and she is asked what she pays', () => {
+  const c = debtCheck(parseOutsideLoans('काजल से 20000 लिया', 'hi'), rekha, ujala);
+  assert.equal(c.signal, 'incomplete');
+  assert.ok(c.reasons.includes('needInstalment'));
+  assert.match(debtSummary(c, 'hi').say, /कितना और कितने समय पर/);
+  assert.match(debtSummary(c, 'te').say, /ఎంత/);
+});
