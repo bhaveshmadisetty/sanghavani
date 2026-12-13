@@ -64,10 +64,16 @@ export async function prepareOfflineSpeech(lang) {
 
 function keyHeader(key) { return key ? { 'x-sarvam-key': key } : {}; }
 
+// Once Sarvam rejects the key (expired, wrong, out of credit), stop using it for this visit, so the
+// microphone and voice fall back to the browser's own speech instead of failing on every turn.
+let keyRejected = false;
+export const sarvamKeyRejected = () => keyRejected;
+
 async function api(path, init) {
   let res;
   try { res = await fetch(path, init); } catch { throw new SpeechError('Could not reach the app server.', 'network'); }
   const body = await res.json().catch(() => ({}));
+  if (!res.ok && body.code === 'bad-key') keyRejected = true;
   if (!res.ok) throw new SpeechError(body.error || `Server error ${res.status}`, body.code || 'server');
   return body;
 }

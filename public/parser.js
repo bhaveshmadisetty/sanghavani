@@ -320,11 +320,17 @@ export function unclearMember(text, members) {
 // ---------- numbers ----------
 // "ఒక 3500", "ஒரு 500", "ഒരു 200", "एक 500", "ఒక లోన్": the word for "one" used as "a" / "about".
 // It is a number only when a hundred / thousand / lakh follows ("ఒక వెయ్యి" = 1000).
-const ONE_AS_ARTICLE = ['ఒక', 'oka', 'ஒரு', 'oru', 'ഒരു', 'ಒಂದು', 'ಒಂದ್', 'ondu', 'एक', 'ek'];
+const TIME_UNITS = ['year', 'years', 'month', 'months', 'week', 'weeks', 'saal', 'sal', 'mahina', 'mahine', 'hafta', 'hafte', 'साल', 'वर्ष',
+  'महीना', 'महीने', 'हफ्ता', 'हफ्ते', 'हफ़्ता', 'వారం', 'నెల', 'సంవత్సరం', 'ఏడాది', 'வருடம்', 'வருஷம்', 'மாதம்', 'வாரம்', 'ವರ್ಷ', 'ತಿಂಗಳು', 'ವಾರ',
+  'വർഷം', 'മാസം', 'ആഴ്ച'];
+const ONE_AS_ARTICLE = ['ఒక', 'oka', 'ஒரு', 'oru', 'ഒരു', 'ಒಂದು', 'ಒಂದ್', 'ondu', 'एक', 'ek',
+  // "लिख दो", "बंद कर दो": दो (give) is a verb, not ₹2, unless सौ / हज़ार / साल follows.
+  'दो', 'do'];
 export function isArticle(tokens, i, lang = 'ta') {
   if (!ONE_AS_ARTICLE.includes(tokens[i])) return false;
   const lex = LEX[lang] || LEX.en, next = tokens[i + 1];
-  return !(next && (lookup(lex.mult, next) !== undefined || lookup(lex.frac, next) !== undefined));
+  // ...or a unit of time: "ఒక సంవత్సరం", "ek saal", "ಒಂದು ವರ್ಷ" is one year.
+  return !(next && (lookup(lex.mult, next) !== undefined || lookup(lex.frac, next) !== undefined || TIME_UNITS.includes(next)));
 }
 
 // Reads number words/digits starting at tokens[i]. Returns { value, end } or null.
@@ -401,14 +407,14 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
   const loose = [];
   const unparsed = [];
   let memberId = null, field = null, fieldFilledAfterKeyword = false, pending = null, confirm = null, usual = false;
-  let confirmBeforeNo = null;
+  let confirmBeforeNo = null, lastFilled = null;
 
   for (let i = 0; i < tokens.length;) {
     const t = tokens[i];
     if (isArticle(tokens, i, lang)) { i++; continue; }
     const num = readNumber(tokens, i, lang);
     if (num) {
-      if (field && !(field in fields) && !fieldFilledAfterKeyword) { fields[field] = num.value; fieldFilledAfterKeyword = true; }
+      if (field && !(field in fields) && !fieldFilledAfterKeyword) { fields[field] = num.value; fieldFilledAfterKeyword = true; lastFilled = field; }
       else { if (pending !== null) loose.push(pending); pending = num.value; }
       i = num.end; continue;
     }
@@ -436,6 +442,11 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
     if (!memberId) { const m = findMember(t, members); if (m) { memberId = m.id; i++; continue; } }
     if (matchesWord(t, USUAL)) { usual = true; i++; continue; }
     if (matchesWord(t, YES)) { confirm = confirm || 'yes'; i++; continue; }
+    if (matchesWord(t, NO) && i + 1 < tokens.length && readNumber(tokens, i + 1, lang) && (pending !== null || lastFilled)) {
+      if (pending !== null) pending = null;
+      else { delete fields[lastFilled]; field = lastFilled; fieldFilledAfterKeyword = false; }
+      i++; continue;
+    }
     if (matchesWord(t, NO)) { confirmBeforeNo = confirm; confirm = 'no'; i++; continue; }
     unparsed.push(t); i++;
   }
@@ -462,6 +473,7 @@ export function parseEntry(text, { members = [], lang = 'ta' } = {}) {
 }
 
 /** Attendance turn: "Lakshmi present, Meena varala" or "ellarum vandhachu, Meena mattum varala". */
+const CONJ = ['और', 'aur', 'and', 'व', 'మరియు', 'ಮತ್ತು', 'மற்றும்', 'ഉം'];
 export function parseAttendance(text, { members = [] } = {}) {
   const tokens = tokenize(text);
   const status = {};
@@ -472,6 +484,18 @@ export function parseAttendance(text, { members = [] } = {}) {
     const scope = cut === -1 ? window : window.slice(0, cut);
     if (scope.some(t => matchesWord(t, ABSENT))) return 'absent';
     if (scope.some(t => matchesWord(t, PRESENT))) return 'present';
+    if (cut === -1) return null;
+    // A run of names shares one status only when joined by "और / and" or three or more long;
+    // "Lakshmi Meena absent" still reads as Lakshmi called present, Meena absent.
+    const inRun = t => t && (findMember(t, members) || CONJ.includes(t));
+    let s0 = i; while (s0 > 0 && inRun(tokens[s0 - 1])) s0--;
+    let j = i + 1; while (inRun(tokens[j])) j++;
+    const runTokens = tokens.slice(s0, j);
+    const joined = runTokens.some(t => CONJ.includes(t)), run = runTokens.filter(t => !CONJ.includes(t)).length;
+    if (!joined && run < 3) return null;
+    const after = tokens.slice(j, j + 3);
+    if (after.some(t => matchesWord(t, ABSENT))) return 'absent';
+    if (after.some(t => matchesWord(t, PRESENT))) return 'present';
     return null;
   };
   if (tokens.some(t => matchesWord(t, ALL))) {
@@ -486,6 +510,7 @@ export function parseAttendance(text, { members = [] } = {}) {
     if (!matchesWord(t, EXCEPT)) return;
     const after = ['except', 'besides'].includes(t);
     for (let j = after ? k + 1 : k - 1; after ? j <= k + 3 : j >= k - 3; j += after ? 1 : -1) if (tokens[j]) excepted.add(j);
+    if (['सिवाय', 'सिवा', 'siwa', 'sivay', 'sivaay'].includes(t)) for (let j = k + 1; j <= k + 3; j++) if (tokens[j]) excepted.add(j);
   });
   tokens.forEach((t, i) => {
     const m = findMember(t, members);

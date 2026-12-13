@@ -4,7 +4,7 @@
 import { parseEntry, parseAttendance, parseAmount, needsPaymentClarification, asksExpectedCash, asksRepeat, rollCallAnswer, formatINR, FIELDS, unclearMember } from './parser.js';
 import { newMeeting, preview, commitEntry, correctEntry, totals, closeMeeting, finalSeal, shortSeal, verifyChain, toCSV, summaryText, cashBreakdown, paymentTotal, expectedCount } from './ledger.js';
 import { line, readback, fieldLabel } from './i18n.js';
-import { listen, speak, stopSpeaking, capabilities, browserVoiceFor, aiRequest, setPreferLocal, offlineSpeechStatus, prepareOfflineSpeech } from './speech.js';
+import { listen, speak, stopSpeaking, capabilities, browserVoiceFor, aiRequest, setPreferLocal, offlineSpeechStatus, prepareOfflineSpeech, sarvamKeyRejected } from './speech.js';
 import { SEED_GROUPS, DEMO_SCRIPTS, seedHistory, showcaseGroup, showcaseScript } from './data.js';
 import { rulesOf, dueTotal, loanLimit, meetingsOf, usualEntry, entryChecks, memberFlags, groupFlags, groupHealth, DEFAULT_RULES } from './insights.js';
 import { answerQuestion, dontKnow, isQuestion, ledgerContext, CHECK_LABEL } from './assistant.js';
@@ -96,7 +96,7 @@ const S = {
   busy: false
 };
 
-const sarvamReady = () => server.sarvam || (server.keyFromUi && !!tabKey());
+const sarvamReady = () => !sarvamKeyRejected() && (server.sarvam || (server.keyFromUi && !!tabKey()));
 function engine() {
   if (settings.engine === 'auto') return sarvamReady() ? 'sarvam' : 'chrome';
   return settings.engine;
@@ -407,7 +407,7 @@ async function onEntry(text, meaning) {
   if (meaning && !['yes','no','entry','edit','usual','question'].includes(meaning.intent)) {
     return clarifyPayment();
   }
-  if (meaning && question) {
+  if (question && (meaning || (!hasFields && !r.confirm))) {
     await answer(text, { self: member(r.memberId || S.currentId) });
     return ask(S.pending ? entryBack() : line(lang(), 'ask', nameOf(member(S.currentId))));
   }
@@ -534,7 +534,7 @@ async function onCash(text, meaning) {
     return onEntry(text, meaning);
   }
   if (S.pending?.kind === 'review') {
-    if (meaning ? meaning.intent === 'yes' : local.confirm === 'yes' && !local.unparsed.length && !Object.keys(local.fields).length && !local.usual) return finish();
+    if (meaning ? meaning.intent === 'yes' : local.confirm === 'yes' && !Object.keys(local.fields).length && !local.usual && !local.memberId) return finish();
     if (meaning ? meaning.intent !== 'cash' : parseAmount(text, lang()) === null) return ask(line(lang(), 'review'));
   }
   const expected = expectedCount(S.meeting);

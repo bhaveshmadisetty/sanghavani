@@ -108,6 +108,9 @@ function readLoan(seg, lang) {
   const t = seg.tokens;
   const loan = { lender: seg.lender, kind: seg.kind || 'other', principal: null, instalment: null, period: null, interest: null, ratePct: null, tenureMonths: null };
   const near = (i, end, test) => [t[i - 1], t[i - 2], t[end], t[end + 1]].some(x => x && test(x));
+  // "300 interest" or "interest 300": the interest word touches this amount. In "3000, 300 interest" or
+  // "10000 interest 3 percent" the interest belongs to the next number, so this one stays the loan.
+  const interestOf = (i, end) => (t[end] && has(t[end], INTEREST) && !(t[end + 1] && readNumber(t, end + 1, lang))) || (t[i - 1] && has(t[i - 1], INTEREST));
   const periodNear = (i, end) => [t[end], t[end + 1], t[i - 1], t[i - 2]].map(x => x && periodOf(x)).find(Boolean) || null;
   const amounts = [];
   for (let i = 0; i < t.length;) {
@@ -121,10 +124,10 @@ function readLoan(seg, lang) {
       loan.tenureMonths = v * 12;
     } else if (t[end] && has(t[end], YEARS)) {
       loan.tenureUnclear = true;   // "100 साल": surely misheard; ask how long instead of guessing
-    } else if (t[end] && periodOf(t[end]) && v <= 120 && !near(i, end, x => has(x, INTEREST))) {
+    } else if (t[end] && periodOf(t[end]) && v <= 120 && !interestOf(i, end)) {
       // "52 vaaram", "12 mahine": a count of instalments when it is small; resolved after all amounts are read.
       amounts.push({ v, tenure: { n: v, period: periodOf(t[end]) } });
-    } else if (near(i, end, x => has(x, INTEREST))) {
+    } else if (interestOf(i, end)) {
       loan.interest = v; loan.period = periodNear(i, end) || 'month';
     } else {
       const p = periodNear(i, end);

@@ -119,9 +119,11 @@ export function answerQuestion(text, { group, meetings = [], lang = group.lang, 
   for (const t of tokens) { m = findMember(t, group.members); if (m) break; }
   // A follow-up such as "why can't she?" is about the member the last answer was about.
   const prev = previous && group.members.find(x => x.id === previous.memberId);
-  if (!m && prev && !has(tokens, WORDS.group)) m = prev;
+  // Group-wide questions ("who has not repaid?", "who was absent?") never inherit the last member.
+  const groupWide = [WORDS.group, WORDS.overdue, WORDS.absent, WORDS.last, WORDS.health, WORDS.meeting].some(w => has(tokens, w));
+  if (!m && prev && !groupWide) m = prev;
   // In a meeting, "how much loan do I have?" is about the member whose turn it is.
-  if (!m && self && ![WORDS.group, WORDS.overdue, WORDS.absent, WORDS.last, WORDS.health, WORDS.meeting].some(w => has(tokens, w))) m = self;
+  if (!m && self && !groupWide) m = self;
   const nm = mem => L => (L === 'en' ? mem.name : mem.native || mem.name);
   const names = mems => L => list(mems.map(x => nm(x)(L)), L);
   const out = (intent, key, ...args) => ({ ...build(lang, key, ...args), intent, memberId: m?.id || null });
@@ -137,6 +139,7 @@ export function answerQuestion(text, { group, meetings = [], lang = group.lang, 
 
   // "bank se kitna loan milega?", "வங்கியில் எவ்வளவு கடன் கிடைக்கும்?": the bank file, about the group.
   if (has(tokens, ['bank', 'banks', 'बैंक', 'வங்கி', 'வங்கியில்', 'பேங்க்', 'grading', 'ग्रेडिंग', ...WORDS.bank])) {
+    if (!meetings.length) return { ...out('bank', 'noMeeting'), memberId: null };   // no sealed books, no bank estimate
     const f = bankFile(group, meetings, today);
     const L = ['ta', 'hi', 'en', 'kn', 'te', 'ml'].includes(lang) ? lang : 'en';
     return { say: bankFileSummary(f, L).say, gloss: L === 'en' ? '' : bankFileSummary(f, 'en').say, intent: 'bank', memberId: null };

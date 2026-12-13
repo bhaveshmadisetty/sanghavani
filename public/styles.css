@@ -563,3 +563,20 @@ body {
 .scene-step { border-radius: 16px; }
 dialog { border-radius: 20px; }
 .section-title { letter-spacing: .04em; }
+
+/* QA fixes: link-buttons take the button colour, dialog actions wrap on phones, the members table
+   keeps its passport links in view, no empty gap before the first ledger question, roomy verify card. */
+a.btn:not(.primary):not(.ok):not(.warn) { color: var(--ink); }
+.settings-actions { flex-wrap: wrap; }
+.settings-actions .btn { white-space: nowrap; }
+.ask-log:empty { min-height: 0; padding: 0; }
+input[type="range"] { accent-color: var(--brand); }
+@media (max-width: 600px) {
+  .table-wrap .ledger th:nth-child(4), .table-wrap .ledger td:nth-child(4),
+  .table-wrap .ledger th:nth-child(5), .table-wrap .ledger td:nth-child(5) { display: none; }
+  .table-wrap .ledger th, .table-wrap .ledger td { padding-left: 4px; padding-right: 4px; }
+  .table-wrap .ledger td:first-child small { display: none; }
+  .table-wrap .ledger td:last-child .link { display: block; padding: 2px 0; white-space: nowrap; }
+  .vp-card dl { grid-template-columns: 1fr; gap: 2px; }
+  .vp-card dd { text-align: left; margin-bottom: 8px; }
+}
